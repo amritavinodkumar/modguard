@@ -85,7 +85,7 @@ function AccountCard({ platform, acct, configured, onChange }) {
       <Modal open={confirm} onClose={() => setConfirm(false)} title={`Disconnect ${m.name}?`}
         footer={<><button className="btn-ghost" onClick={() => setConfirm(false)}>Cancel</button><button className="btn-danger" onClick={disconnect} disabled={!!busy}>{busy === 'disc' && <Spinner />}Disconnect</button></>}>
         <p className="text-sm text-mist-300">MODGUARD will delete its stored access token{platform === 'youtube' ? ' and revoke Google access' : ''}. Previously fetched comments and history stay in your workspace.</p>
-        <a href={m.manage} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex items-center gap-1 text-xs text-accent-blue hover:underline">Also manage app access on {m.name} <ExternalLink size={12} /></a>
+        <a href={m.manage} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex items-center gap-1 text-xs text-accent-lavender hover:underline">Also manage app access on {m.name} <ExternalLink size={12} /></a>
       </Modal>
     </Card>
   )

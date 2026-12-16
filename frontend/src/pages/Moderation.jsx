@@ -56,7 +56,7 @@ export default function Moderation() {
 
       <div className="mb-4 flex flex-wrap items-center gap-1 rounded-lg border border-ink-600/70 bg-ink-850 p-1 text-sm w-fit">
         {[['queue', 'Review queue'], ['flagged', 'All flagged'], ['decided', 'Decided'], ['all', 'All comments']].map(([k, l]) => (
-          <button key={k} onClick={() => setView(k)} className={`rounded-md px-3 py-1.5 font-medium transition-colors ${view === k ? 'bg-ink-600 text-mist-100' : 'text-mist-400 hover:text-mist-100'}`}>{l}</button>
+          <button key={k} onClick={() => setView(k)} className={`rounded-md px-3 py-1.5 font-medium transition-colors ${view === k ? 'bg-accent-lavender/15 text-mist-100 shadow-soft' : 'text-mist-400 hover:text-mist-100'}`}>{l}</button>
         ))}
       </div>
 
@@ -74,7 +74,7 @@ export default function Moderation() {
 
         <div className="flex flex-wrap items-center gap-2 border-b border-ink-600/60 bg-ink-850/60 px-4 py-2.5 text-sm">
           <label className="flex items-center gap-2 text-mist-300">
-            <input type="checkbox" className="h-4 w-4 accent-[#4f86e8]" checked={allSel} onChange={() => setSel(allSel ? new Set() : new Set(items.map((c) => c.id)))} aria-label="Select all" />
+            <input type="checkbox" className="h-4 w-4 accent-[#b8b0ff]" checked={allSel} onChange={() => setSel(allSel ? new Set() : new Set(items.map((c) => c.id)))} aria-label="Select all" />
             {sel.size ? `${sel.size} selected` : `${data?.total ?? 0} comments`}
           </label>
           {sel.size > 0 && (

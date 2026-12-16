@@ -34,14 +34,14 @@ export function Card({ title, subtitle, action, children, className = '', bodyCl
 }
 
 export function Stat({ label, value, hint, icon: Icon, tone = 'blue' }) {
-  const tones = { blue: 'text-accent-blue bg-accent-blue/10', violet: 'text-accent-violet bg-accent-violet/10', cyan: 'text-accent-cyan bg-accent-cyan/10', red: 'text-[#f08a7e] bg-[#f08a7e]/10', amber: 'text-[#e8b851] bg-[#e8b851]/10' }
+  const tones = { blue: 'text-accent-lavender bg-accent-lavender/10', violet: 'text-accent-violet bg-accent-violet/10', cyan: 'text-accent-cyan bg-accent-cyan/10', red: 'text-[#f08a7e] bg-[#f08a7e]/10', amber: 'text-[#e8b851] bg-[#e8b851]/10' }
   return (
-    <div className="card p-4">
+    <div className="card card-lift p-4">
       <div className="flex items-center justify-between">
         <p className="text-xs font-medium text-mist-400">{label}</p>
-        {Icon && <span className={`rounded-md p-1.5 ${tones[tone]}`}><Icon size={15} /></span>}
+        {Icon && <span className={`rounded-lg p-1.5 shadow-soft ring-1 ring-inset ring-white/[0.06] ${tones[tone]}`}><Icon size={15} /></span>}
       </div>
-      <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-mist-100">{value}</p>
+      <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-mist-100 [text-shadow:0_1px_0_rgba(0,0,0,0.5)]">{value}</p>
       {hint && <p className="mt-1 text-xs text-mist-500">{hint}</p>}
     </div>
   )
@@ -111,8 +111,8 @@ export function Toggle({ checked, onChange, label, description }) {
         {description && <span className="mt-0.5 block text-xs text-mist-400">{description}</span>}
       </span>
       <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${checked ? 'bg-accent-blue' : 'bg-ink-500'}`}>
-        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform ${checked ? 'translate-x-4' : 'translate-x-0.5'}`} />
+        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full shadow-[inset_0_1px_3px_rgba(0,0,0,0.45)] transition-colors ${checked ? 'bg-accent-lavender/80' : 'bg-ink-500'}`}>
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.5)] transition-transform ${checked ? 'translate-x-4' : 'translate-x-0.5'}`} />
       </button>
     </label>
   )
@@ -123,7 +123,7 @@ export function ConfidenceBar({ value }) {
   const p = Math.round(value * 100)
   return (
     <span className="inline-flex items-center gap-2 text-xs tabular-nums text-mist-300" title="Model confidence">
-      <span className="h-1.5 w-14 overflow-hidden rounded-full bg-ink-600"><span className="block h-full rounded-full bg-accent-cyan" style={{ width: `${p}%` }} /></span>
+      <span className="h-1.5 w-14 overflow-hidden rounded-full bg-ink-600"><span className="block h-full rounded-full bg-gradient-to-r from-accent-lavender to-accent-cyan" style={{ width: `${p}%` }} /></span>
       {p}%
     </span>
   )

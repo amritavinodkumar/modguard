@@ -34,13 +34,13 @@ export default function Preferences() {
   return (
     <div className="fade-in max-w-4xl">
       <PageHeader title="Creator Preferences" subtitle="Tune how MODGUARD evaluates comments for your community. Applied to every analysis."
-        actions={<><label className="flex items-center gap-2 text-xs text-mist-400"><input type="checkbox" className="accent-[#4f86e8]" checked={reanalyse} onChange={(e) => setReanalyse(e.target.checked)} />Re-evaluate existing comments</label><button className="btn-primary" onClick={save} disabled={busy || !dirty}>{busy ? <Spinner /> : <Save size={15} />} Save changes</button></>} />
+        actions={<><label className="flex items-center gap-2 text-xs text-mist-400"><input type="checkbox" className="accent-[#b8b0ff]" checked={reanalyse} onChange={(e) => setReanalyse(e.target.checked)} />Re-evaluate existing comments</label><button className="btn-primary" onClick={save} disabled={busy || !dirty}>{busy ? <Spinner /> : <Save size={15} />} Save changes</button></>} />
       <ErrorNote>{err}</ErrorNote>
       <div className="space-y-4">
         <Card title="Moderation strictness" subtitle="How aggressively borderline content is flagged">
           <div className="grid gap-3 sm:grid-cols-3">
             {[['relaxed', 'Relaxed', 'Only clear abuse is flagged. Low-confidence spam and casual profanity pass.'], ['balanced', 'Balanced', 'Recommended. Flags harassment, threats and spam; criticism stays visible.'], ['strict', 'Strict', 'Also flags casual profanity, harsh sarcasm and borderline negativity.']].map(([k, l, d]) => (
-              <button key={k} onClick={() => upd({ strictness: k })} className={`rounded-lg border p-4 text-left transition-colors ${p.strictness === k ? 'border-accent-blue/70 bg-accent-blue/[0.08]' : 'border-ink-600 hover:bg-ink-850'}`} aria-pressed={p.strictness === k}>
+              <button key={k} onClick={() => upd({ strictness: k })} className={`rounded-lg border p-4 text-left transition-colors ${p.strictness === k ? 'border-accent-lavender/70 bg-accent-lavender/[0.08]' : 'border-ink-600 hover:bg-ink-850'}`} aria-pressed={p.strictness === k}>
                 <p className="text-sm font-semibold">{l}</p><p className="mt-1 text-xs text-mist-400">{d}</p>
               </button>
             ))}
@@ -50,7 +50,7 @@ export default function Preferences() {
           <div className="grid gap-2 sm:grid-cols-3">
             {FILTERABLE.map((c) => (
               <label key={c} className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-ink-600 px-3 py-2.5 text-sm hover:bg-ink-850">
-                <input type="checkbox" className="h-4 w-4 accent-[#4f86e8]" checked={p.filtered_categories.includes(c)} disabled={c === 'threat'}
+                <input type="checkbox" className="h-4 w-4 accent-[#b8b0ff]" checked={p.filtered_categories.includes(c)} disabled={c === 'threat'}
                   onChange={(e) => upd({ filtered_categories: e.target.checked ? [...p.filtered_categories, c] : p.filtered_categories.filter((x) => x !== c) })} />
                 {CATEGORY_LABEL[c]}{c === 'threat' && <span className="text-[10px] text-mist-500">(always)</span>}
               </label>
@@ -92,7 +92,7 @@ export default function Preferences() {
           <div className="space-y-2">
             {[['flagged', 'Every flagged comment', 'Anything the AI recommends hiding, rejecting or reviewing.'], ['high_only', 'High-severity only', 'Only high/critical items and explicit “review” recommendations.'], ['minimal', 'Minimal', 'Only threats and low-confidence classifications.']].map(([k, l, d]) => (
               <label key={k} className="flex cursor-pointer items-start gap-3 rounded-lg border border-ink-600 px-3 py-2.5 hover:bg-ink-850">
-                <input type="radio" name="mr" className="mt-1 accent-[#4f86e8]" checked={p.manual_review === k} onChange={() => upd({ manual_review: k })} />
+                <input type="radio" name="mr" className="mt-1 accent-[#b8b0ff]" checked={p.manual_review === k} onChange={() => upd({ manual_review: k })} />
                 <span><span className="block text-sm font-medium">{l}</span><span className="text-xs text-mist-400">{d}</span></span>
               </label>
             ))}

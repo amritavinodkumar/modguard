@@ -19,9 +19,9 @@ export function actionsFor(c) {
 export default function CommentCard({ c, selected, onSelect, onAction, compact }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className={`border-b border-ink-700 px-4 py-3.5 transition-colors last:border-0 ${selected ? 'bg-accent-blue/[0.06]' : 'hover:bg-ink-850/50'}`}>
+    <div className={`border-b border-ink-700 px-4 py-3.5 transition-colors last:border-0 ${selected ? 'bg-accent-lavender/[0.06]' : 'hover:bg-ink-850/50'}`}>
       <div className="flex gap-3">
-        {onSelect && <input type="checkbox" checked={!!selected} onChange={() => onSelect(c.id)} className="mt-1 h-4 w-4 shrink-0 rounded border-ink-500 bg-ink-850 accent-[#4f86e8]" aria-label="Select comment" />}
+        {onSelect && <input type="checkbox" checked={!!selected} onChange={() => onSelect(c.id)} className="mt-1 h-4 w-4 shrink-0 rounded border-ink-500 bg-ink-850 accent-[#b8b0ff]" aria-label="Select comment" />}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             <span className="font-medium text-mist-100">@{c.author_name}</span>
@@ -58,14 +58,14 @@ export default function CommentCard({ c, selected, onSelect, onAction, compact }
           {onAction && c.status === 'pending' && (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {actionsFor(c).map(({ a, icon: I }) => (
-                <button key={a} onClick={() => onAction(a, [c])} className={`btn border px-2.5 py-1 text-xs ${a === c.recommended_action ? 'border-accent-blue/50 bg-accent-blue/10 text-mist-100' : 'border-ink-600 text-mist-300 hover:bg-ink-700'}`}>
+                <button key={a} onClick={() => onAction(a, [c])} className={`btn border px-2.5 py-1 text-xs ${a === c.recommended_action ? 'border-accent-lavender/50 bg-accent-lavender/10 text-mist-100' : 'border-ink-600 text-mist-300 hover:bg-ink-700'}`}>
                   <I size={13} /> {ACTION_LABEL[a]}
                 </button>
               ))}
             </div>
           )}
           {onAction && c.status !== 'pending' && c.status !== 'deleted' && (
-            <button onClick={() => onAction('restore', [c])} className="mt-2 text-xs text-accent-blue hover:underline">Undo decision / restore to pending</button>
+            <button onClick={() => onAction('restore', [c])} className="mt-2 text-xs text-accent-lavender hover:underline">Undo decision / restore to pending</button>
           )}
         </div>
       </div>
