@@ -1,0 +1,253 @@
+{
+  "name": "MODGUARD \u2013 Comment Analysis",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "modguard-analyze",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "modguard-analyze"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "sharedSecret",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a2",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "notes": "Set sharedSecret to the same value as N8N_WEBHOOK_SECRET in backend/.env (leave empty to disable)."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Webhook Trigger').all();"
+      },
+      "id": "a3",
+      "name": "Receive Comment Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate Input: checks shared secret and batch shape\nconst req = $input.first().json;\nconst headers = req.headers || {};\nconst expected = $('Settings').first().json.sharedSecret;\nif (expected && headers['x-modguard-secret'] !== expected) {\n  throw new Error('Unauthorized: X-Modguard-Secret header mismatch');\n}\nconst body = req.body || {};\nconst comments = Array.isArray(body.comments) ? body.comments : [];\nif (!comments.length) throw new Error('Request must contain a non-empty \"comments\" array');\nif (comments.length > 100) throw new Error('Max 100 comments per batch');\nconst clean = comments\n  .filter(c => c && c.id != null && typeof c.text === 'string' && c.text.trim())\n  .map(c => ({ id: String(c.id), text: c.text.slice(0, 2000) }));\nreturn [{ json: { comments: clean, creator_context: String(body.creator_context || 'default settings') } }];"
+      },
+      "id": "a4",
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build one structured prompt that covers sentiment, harassment, spam and context analysis\nconst { comments, creator_context } = $input.first().json;\nconst instructions = `You are a content-moderation analyst for a social media creator (Instagram / YouTube).\nFor EACH comment perform, in order:\n1. Sentiment analysis: positive | neutral | negative.\n2. Harassment detection: personal attacks, insults or targeted abuse aimed at a person.\n3. Spam detection: links, self-promotion, scams, follow-for-follow, repeated promo.\n4. Context analysis: distinguish constructive criticism, plain negative opinion, sarcasm, jokes/banter, profanity without a target, hate speech, sexual content and threats. Negative is NOT harassment. \"I don't like this video\" = negative_opinion. \"Your editing needs improvement\" = criticism.\n5. Severity: none | low | medium | high | critical (threats are critical).\nComments may be English, Tamil or Tanglish.\nCreator context: ${creator_context}\nReturn JSON only.`;\nconst schema = {\n  type: 'ARRAY',\n  items: { type: 'OBJECT', properties: {\n    id: { type: 'STRING' }, sentiment: { type: 'STRING', enum: ['positive','neutral','negative'] },\n    category: { type: 'STRING', enum: ['safe','criticism','negative_opinion','sarcasm','joke','spam','profanity','harassment','hate_speech','threat','sexual'] },\n    severity: { type: 'STRING', enum: ['none','low','medium','high','critical'] },\n    confidence: { type: 'NUMBER' }, explanation: { type: 'STRING' }, language: { type: 'STRING' } },\n    required: ['id','sentiment','category','severity','confidence','explanation'] } };\nreturn [{ json: { comments, geminiBody: {\n  contents: [{ role: 'user', parts: [{ text: instructions + '\\nComments:\\n' + JSON.stringify(comments) }] }],\n  generationConfig: { temperature: 0.1, responseMimeType: 'application/json', responseSchema: schema } } } }];"
+      },
+      "id": "a5",
+      "name": "Build Analysis Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ],
+      "notes": "Sentiment, harassment, spam and context analysis are performed as ordered steps inside one structured Gemini call (cheaper and consistent)."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.geminiBody) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "a6",
+      "name": "Gemini Analysis (Sentiment, Harassment, Spam, Context)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Gemini API key (x-goog-api-key)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Risk Assessment: parse Gemini output and normalise severity/confidence\nconst resp = $input.first().json;\nconst original = $('Build Analysis Prompt').first().json.comments;\nlet rows = [];\ntry { rows = JSON.parse(resp.candidates[0].content.parts[0].text); } catch (e) { throw new Error('Gemini returned unparseable output'); }\nconst byId = Object.fromEntries(rows.map(r => [String(r.id), r]));\nconst SEV = ['none','low','medium','high','critical'];\nconst out = original.map(c => {\n  const r = byId[c.id] || { sentiment: 'neutral', category: 'safe', severity: 'none', confidence: 0.3, explanation: 'No model output for this comment' };\n  let severity = SEV.includes(r.severity) ? r.severity : 'low';\n  if (r.category === 'threat') severity = 'critical';\n  const confidence = Math.max(0, Math.min(1, Number(r.confidence) || 0.5));\n  return { ...r, id: c.id, comment_id: c.id, comment_text: c.text, severity, confidence };\n});\nreturn out.map(json => ({ json }));"
+      },
+      "id": "a7",
+      "name": "Risk Assessment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Generate Moderation Recommendation (creator preferences are applied again in FastAPI)\nconst ACTION = { threat: 'review', hate_speech: 'review', harassment: 'review', sexual: 'hide', spam: 'hide', profanity: 'review' };\nconst results = $input.all().map(i => {\n  const r = i.json;\n  let action = ACTION[r.category] || 'approve';\n  if (r.category === 'harassment' && ['high','critical'].includes(r.severity) && r.confidence >= 0.8) action = 'hide';\n  const requires_human_review = action === 'review' || ['high','critical'].includes(r.severity) || r.confidence < 0.55;\n  return { id: r.id, comment_id: r.comment_id, comment_text: r.comment_text, sentiment: r.sentiment, category: r.category,\n    severity: r.severity, confidence: r.confidence, explanation: r.explanation, recommended_action: action,\n    requires_human_review, language: r.language || null };\n});\nreturn [{ json: { results, engine: 'n8n', count: results.length } }];"
+      },
+      "id": "a8",
+      "name": "Generate Moderation Recommendation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a9",
+      "name": "Return Structured JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Receive Comment Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive Comment Batch": {
+      "main": [
+        [
+          {
+            "node": "Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Input": {
+      "main": [
+        [
+          {
+            "node": "Build Analysis Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Analysis Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini Analysis (Sentiment, Harassment, Spam, Context)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Analysis (Sentiment, Harassment, Spam, Context)": {
+      "main": [
+        [
+          {
+            "node": "Risk Assessment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Risk Assessment": {
+      "main": [
+        [
+          {
+            "node": "Generate Moderation Recommendation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Moderation Recommendation": {
+      "main": [
+        [
+          {
+            "node": "Return Structured JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}

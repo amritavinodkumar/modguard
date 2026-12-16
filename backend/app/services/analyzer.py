@@ -1,0 +1,234 @@
+"""
+Unified comment-analysis pipeline used by BOTH dataset mode and live-account mode.
+
+Engine order:  n8n webhook (if configured) -> Gemini API (if key configured) -> local rule-based fallback.
+Whatever engine answers, the creator's preferences are applied afterwards by `apply_policy`, so the
+final recommendation always reflects the creator's settings. AI only recommends; the creator decides.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from datetime import datetime, timezone
+
+import httpx
+
+from ..config import get_settings
+from . import heuristic
+
+log = logging.getLogger("modguard.analyzer")
+settings = get_settings()
+
+CATEGORIES = ["safe", "criticism", "negative_opinion", "sarcasm", "joke", "spam", "profanity",
+              "harassment", "hate_speech", "threat", "sexual", "blocked_term"]
+HARMFUL = {"harassment", "hate_speech", "threat", "sexual", "profanity", "blocked_term"}
+SEVERITIES = ["none", "low", "medium", "high", "critical"]
+ACTIONS = ["approve", "review", "hide", "reject"]
+SENTIMENTS = ["positive", "neutral", "negative"]
+
+GEMINI_PROMPT = """You are a content-moderation analyst for a social media creator (Instagram / YouTube).
+Classify each comment. Rules:
+- Do NOT mark a comment as harassment just because it is negative. "I don't like this video" = negative_opinion.
+- Specific feedback on the content ("your editing needs improvement") = criticism (constructive), not harassment.
+- harassment = personal attacks, insults, or targeted abuse aimed at a person.
+- threat = threats of violence or harm; severity critical; always requires human review.
+- Distinguish sarcasm, jokes/banter, spam (links, self-promotion, scams), profanity without a target, hate_speech, sexual.
+- Comments may be English, Tamil (script) or Tanglish (Tamil in Latin script). Interpret slang in context.
+- If unsure, lower the confidence and set requires_human_review true.
+Creator context: {context}
+Return JSON only, one result per input comment, with the same "id".
+Comments:
+{comments}"""
+
+GEMINI_SCHEMA = {
+    "type": "ARRAY",
+    "items": {
+        "type": "OBJECT",
+        "properties": {
+            "id": {"type": "STRING"},
+            "sentiment": {"type": "STRING", "enum": SENTIMENTS},
+            "category": {"type": "STRING", "enum": CATEGORIES[:-1]},
+            "severity": {"type": "STRING", "enum": SEVERITIES},
+            "confidence": {"type": "NUMBER"},
+            "explanation": {"type": "STRING"},
+            "recommended_action": {"type": "STRING", "enum": ACTIONS},
+            "requires_human_review": {"type": "BOOLEAN"},
+            "language": {"type": "STRING"},
+        },
+        "required": ["id", "sentiment", "category", "severity", "confidence", "explanation",
+                     "recommended_action", "requires_human_review"],
+    },
+}
+
+
+def _clean(result: dict) -> dict:
+    """Coerce any engine's output into the canonical schema."""
+    out = dict(result)
+    out["sentiment"] = out.get("sentiment") if out.get("sentiment") in SENTIMENTS else "neutral"
+    out["category"] = out.get("category") if out.get("category") in CATEGORIES else "safe"
+    out["severity"] = out.get("severity") if out.get("severity") in SEVERITIES else "none"
+    out["recommended_action"] = out.get("recommended_action") if out.get("recommended_action") in ACTIONS else "review"
+    try:
+        out["confidence"] = max(0.0, min(1.0, float(out.get("confidence", 0.5))))
+    except (TypeError, ValueError):
+        out["confidence"] = 0.5
+    out["explanation"] = str(out.get("explanation") or "")[:1000]
+    out["requires_human_review"] = bool(out.get("requires_human_review"))
+    out.setdefault("signals", [])
+    return out
+
+
+# ------------------------------------------------------------------ engines
+def _run_heuristic(items: list[dict], blocked_terms: list[str]) -> dict[str, dict]:
+    return {it["id"]: heuristic.analyze_one(it["text"], blocked_terms) for it in items}
+
+
+def _run_gemini(items: list[dict], context: str) -> dict[str, dict]:
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent"
+    results: dict[str, dict] = {}
+    size = max(1, settings.analysis_batch_size)
+    with httpx.Client(timeout=60) as client:
+        for i in range(0, len(items), size):
+            batch = items[i:i + size]
+            payload = {
+                "contents": [{"role": "user", "parts": [{"text": GEMINI_PROMPT.format(
+                    context=context,
+                    comments=json.dumps([{"id": b["id"], "text": b["text"]} for b in batch], ensure_ascii=False))}]}],
+                "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json",
+                                     "responseSchema": GEMINI_SCHEMA},
+            }
+            r = client.post(url, json=payload, headers={"x-goog-api-key": settings.gemini_api_key})
+            r.raise_for_status()
+            text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+            for row in json.loads(text):
+                results[str(row.get("id"))] = row
+    return results
+
+
+def _run_n8n(items: list[dict], context: str) -> dict[str, dict]:
+    headers = {"Content-Type": "application/json"}
+    if settings.n8n_webhook_secret:
+        headers["X-Modguard-Secret"] = settings.n8n_webhook_secret
+    with httpx.Client(timeout=settings.n8n_timeout_seconds) as client:
+        r = client.post(settings.n8n_webhook_url, headers=headers,
+                        json={"comments": items, "creator_context": context, "schema_version": 1})
+        r.raise_for_status()
+        data = r.json()
+    rows = data.get("results", data) if isinstance(data, dict) else data
+    if not isinstance(rows, list):
+        raise ValueError("n8n returned an unexpected payload")
+    return {str(row.get("id") or row.get("comment_id")): row for row in rows}
+
+
+def engine_status() -> dict:
+    return {
+        "n8n": bool(settings.n8n_webhook_url),
+        "gemini": bool(settings.gemini_api_key),
+        "active": "n8n" if settings.n8n_webhook_url else "gemini" if settings.gemini_api_key else "demo",
+    }
+
+
+# ------------------------------------------------------------------ policy
+def preference_context(prefs) -> str:
+    if prefs is None:
+        return "default settings"
+    return (f"strictness={prefs.strictness}; sarcasm allowed={prefs.allow_sarcasm}; "
+            f"criticism allowed={prefs.allow_criticism}; categories to filter={', '.join(prefs.filtered_categories or [])}")
+
+
+def apply_policy(result: dict, prefs, blocked_hits: list[str]) -> dict:
+    """Turn a raw classification into a creator-specific recommendation."""
+    r = dict(result)
+    cat, sev = r["category"], r["severity"]
+    notes: list[str] = []
+    strictness = getattr(prefs, "strictness", "balanced") if prefs else "balanced"
+    filtered = set(getattr(prefs, "filtered_categories", None) or HARMFUL | {"spam"})
+    preferred = getattr(prefs, "preferred_actions", None) or {}
+    manual = getattr(prefs, "manual_review", "flagged") if prefs else "flagged"
+
+    if blocked_hits and cat not in {"threat", "hate_speech"}:
+        r.update(category="blocked_term", severity="medium" if SEVERITIES.index(sev) < 2 else sev,
+                 recommended_action=preferred.get("blocked_term", "hide"))
+        notes.append(f"Matches your blocked terms: {', '.join(blocked_hits)}.")
+        cat = "blocked_term"
+
+    # Strictness tunes severity for borderline content
+    if strictness == "strict" and cat in {"profanity", "sarcasm", "negative_opinion"} and sev in {"none", "low"}:
+        r["severity"] = "low" if sev == "none" else "medium"
+        if cat == "profanity":
+            r["recommended_action"] = "hide"
+        notes.append("Strict mode raised severity.")
+    elif strictness == "relaxed" and cat in {"profanity", "spam"} and sev == "low" and r["confidence"] < 0.75:
+        r["recommended_action"] = "approve"
+        notes.append("Relaxed mode: low-confidence, low-severity item allowed.")
+
+    if cat == "sarcasm" and prefs is not None and not prefs.allow_sarcasm:
+        r["recommended_action"] = "review"
+        notes.append("You chose not to allow sarcasm, so it is queued for review.")
+    if cat == "criticism" and prefs is not None and not prefs.allow_criticism:
+        r["recommended_action"] = "review"
+        notes.append("You chose to review criticism manually.")
+
+    if (cat in filtered or cat == "blocked_term") and cat in preferred and cat != "threat":
+        r["recommended_action"] = preferred[cat]
+    if cat in HARMFUL | {"spam"} and cat not in filtered and cat not in {"threat", "blocked_term"}:
+        r["recommended_action"] = "approve" if cat != "hate_speech" else "review"
+        notes.append("This category is not in your filter list.")
+
+    # Safety floors that preferences cannot lower
+    if cat == "threat":
+        r["recommended_action"] = "review"
+        r["requires_human_review"] = True
+    if r["confidence"] < 0.55 and cat not in {"safe", "criticism", "negative_opinion", "joke"}:
+        r["requires_human_review"] = True
+        notes.append("Low confidence — human review advised.")
+
+    if manual == "flagged":
+        r["requires_human_review"] = r["requires_human_review"] or r["recommended_action"] in {"review", "hide", "reject"}
+    elif manual == "high_only":
+        r["requires_human_review"] = r["severity"] in {"high", "critical"} or r["recommended_action"] == "review"
+
+    r["flagged"] = r["recommended_action"] != "approve" or r["category"] in HARMFUL | {"spam"}
+    if notes:
+        r["explanation"] = (r["explanation"] + " " + " ".join(notes)).strip()
+    return r
+
+
+def analyze_batch(items: list[dict], prefs=None) -> tuple[dict[str, dict], str, list[str]]:
+    """items: [{"id": str, "text": str}] -> ({id: result}, engine_used, warnings)"""
+    warnings: list[str] = []
+    blocked = list(getattr(prefs, "blocked_terms", None) or [])
+    context = preference_context(prefs)
+    local = _run_heuristic(items, blocked)  # always computed: provides blocked-term hits + fallback
+    raw: dict[str, dict] = {}
+    engine = "demo"
+
+    if settings.n8n_webhook_url:
+        try:
+            raw = _run_n8n(items, context)
+            engine = "n8n"
+        except Exception as exc:  # noqa: BLE001
+            warnings.append(f"n8n unavailable ({type(exc).__name__}); falling back.")
+            log.warning("n8n failed: %s", exc)
+    if not raw and settings.gemini_api_key:
+        try:
+            raw = _run_gemini(items, context)
+            engine = "gemini"
+        except Exception as exc:  # noqa: BLE001
+            warnings.append(f"Gemini request failed ({type(exc).__name__}); used demo analyzer.")
+            log.warning("gemini failed: %s", exc)
+
+    out: dict[str, dict] = {}
+    for it in items:
+        loc = local[it["id"]]
+        got = raw.get(it["id"])
+        base = _clean(got) if got else _clean(loc)
+        used = engine if got else "demo"
+        base["language"] = base.get("language") or loc["language"]
+        if used != "demo":
+            base["signals"] = list(base.get("signals") or []) + [f"engine: {used}"]
+        final = apply_policy(base, prefs, loc["blocked_terms_matched"])
+        final["engine"] = used
+        final["analyzed_at"] = datetime.now(timezone.utc).replace(tzinfo=None)
+        out[it["id"]] = final
+    return out, engine, warnings
