@@ -83,11 +83,13 @@ This dataset will be used for a separate spam-classification model.
 
 ## 3. Current Status
 
-Dataset archive inspection completed.
+Dataset archive inspection completed. Label mapping (§4) approved.
 
-No ML models have been trained yet.
+Data quality checks done (§6). Baseline models trained; see `ML_RESULTS.md`.
 
-## 4. Proposed Label Mapping (Pending Approval)
+Raw archives: `data/raw/dravidiancodemix/DravidianCodeMix-2020.zip`, `data/raw/olid/olid.zip`, `data/raw/youtube_spam/youtube+spam+collection.zip` (all gitignored).
+
+## 4. Label Mapping (Approved)
 
 ### 4.1 Tamil/Tanglish Offensive Detection
 
@@ -126,7 +128,7 @@ Verify test tweet IDs against gold-label IDs before evaluation.
 
 Keep spam detection separate from offensive-language detection.
 
-## 5. Proposed Model Strategy (Not Implemented)
+## 5. Model Strategy (Implemented, see ML_RESULTS.md)
 
 ### Offensive-language classifier
 - TF-IDF using character n-grams.
@@ -149,29 +151,39 @@ Report:
 
 No model training or backend integration should begin until the dataset preparation and mapping decisions are reviewed and approved.
 
-## 6. Data Quality Checks (Pending)
+## 6. Data Quality Checks (Done)
 
-Before training, verify the following:
+Script: `scripts/check_data_quality.py` → `data/processed/quality_report.json`.
+"Duplicate" = same text after case-folding and whitespace squeezing (also checked after `normalise()`).
 
 ### Tamil/Tanglish
-- [ ] Check duplicate comments across train, dev and test splits.
-- [ ] Check missing or empty comments.
-- [ ] Verify label consistency across all splits.
-- [ ] Investigate the not-Tamil category.
-- [ ] Preserve the original dataset splits.
+- [x] IDs: the files have no IDs; stable row IDs `ta-{split}-{line}` were assigned. All unique.
+- [x] Missing or empty comments: 0. Missing labels: 0. Every line has exactly 2 tabs.
+- [x] Label consistency: same 6 labels in all three splits; no unexpected labels.
+- [x] Duplicates within splits: train 298 extra copies (15 sets with conflicting labels), dev 11 (0), test 11 (2).
+- [x] Duplicates across splits: train∩test 73 texts (75 mapped test rows, 1.8%), train∩dev 63, dev∩test 12. **Official splits not changed**; ML_RESULTS reports test scores with and without the overlap.
+- [x] not-Tamil: 1,454 / 172 / 160 rows (train/dev/test). 0.3% contain Tamil script. Hand-checked samples are Hindi, Malayalam, Malay and English, not Tamil. Excluded from training and evaluation as approved.
+- [x] Original splits preserved.
 
 ### English (OLID)
-- [ ] Verify tweet IDs match gold-label IDs.
-- [ ] Check duplicate tweets across training and test.
-- [ ] Check missing or empty tweets.
-- [ ] Preserve the official training and test separation.
+- [x] Test tweet IDs vs gold-label IDs: 860 / 860, both unique, same ID set **and same order**. Joined on ID (one-to-one validated).
+- [x] Missing or empty tweets: 0. Missing labels: 0. Nothing becomes empty after normalisation.
+- [x] Duplicates within: train 51 extra copies (82 after normalisation; 10 sets with conflicting labels), test 12 (1 conflicting).
+- [x] Duplicates train∩test: 6 texts (6 test rows), no label conflicts.
+- [x] Official train/test separation preserved. There is no official dev set, so a stratified 10% dev split (seed 42, duplicate texts kept together) was carved out of train for tuning.
 
 ### YouTube Spam
-- [ ] Check duplicate comments across all five CSV files.
-- [ ] Check missing or empty comments.
-- [ ] Verify class labels.
-- [ ] Create a reproducible train/validation/test split.
-- [ ] Prevent duplicate comments from appearing across splits.
+- [x] COMMENT_IDs: 3 IDs repeat, and each repeat is the same row twice (same video, text and label). The extra copies were dropped, leaving 1,953 rows.
+- [x] Missing or empty comments: 0.
+- [x] Class labels: only 0/1. 1,005 spam, 951 ham. Balanced within each video.
+- [x] Duplicates: 1,683 duplicate groups. 70 groups have 2+ rows (343 rows). **25 groups span 2+ videos (227 rows).** No group has conflicting labels.
+- [x] Split: leave-one-video-out (5 folds, deterministic). Any training comment whose duplicate group appears in the held-out video is removed, so no duplicate group crosses train/test.
+
+### Preprocessing (`backend/ml/text.py::normalise`, used for all three datasets)
+- HTML unescape; HTML tags removed (e.g. `<br />` in the spam set).
+- Links → `<url>`, @mentions → `@user`. OLID's existing `@USER` and `URL` placeholders map to the same tokens, so training text matches real YouTube comments at inference time.
+- Repeated placeholders are collapsed (`@USER @USER @USER` → `@user`). Whitespace squeezed. Case is left to the vectoriser.
+- Processed files in `data/processed/` (gitignored) keep `text` (original), `text_norm`, `original_label` and `label`.
 
 ## 7. Implementation Constraints
 

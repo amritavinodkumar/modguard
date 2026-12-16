@@ -10,3 +10,4 @@ __pycache__/
 # ModGuard datasets and trained ML models
 data/raw/
 backend/ml/models/
+data/processed/

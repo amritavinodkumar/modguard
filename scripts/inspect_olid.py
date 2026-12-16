@@ -1,7 +1,7 @@
 import zipfile
 import pandas as pd
 
-zip_path = "data/raw/olid/archive (2).zip"
+zip_path = "data/raw/olid/olid.zip"
 
 with zipfile.ZipFile(zip_path, "r") as archive:
     train = pd.read_csv(
