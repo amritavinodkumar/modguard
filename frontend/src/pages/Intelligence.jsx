@@ -12,7 +12,7 @@ function Evidence({ items }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="mt-2">
-      <button onClick={() => setOpen(!open)} className="inline-flex items-center gap-1 text-xs text-accent-blue hover:underline" aria-expanded={open}>
+      <button onClick={() => setOpen(!open)} className="inline-flex items-center gap-1 text-xs text-accent-lavender hover:underline" aria-expanded={open}>
         {open ? 'Hide' : 'Show'} supporting evidence ({items.length}) <ChevronDown size={13} className={open ? 'rotate-180' : ''} />
       </button>
       {open && (

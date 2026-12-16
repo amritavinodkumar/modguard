@@ -146,13 +146,13 @@ export default function Login({ initialTab = 'login' }) {
                 right={<button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-mist-500 hover:text-mist-200" aria-label={showPw ? 'Hide password' : 'Show password'}>{showPw ? <EyeOff size={15} /> : <Eye size={15} />}</button>} />
             )}
             {tab === 'register' && <Field id="confirm" label="Confirm password" type={showPw ? 'text' : 'password'} icon={Lock} value={form.confirm} onChange={set('confirm')} error={errors.confirm} autoComplete="new-password" placeholder="Repeat password" />}
-            {tab === 'login' && <div className="flex justify-end"><button type="button" onClick={() => switchTab('forgot')} className="text-xs text-accent-blue hover:underline">Forgot password?</button></div>}
+            {tab === 'login' && <div className="flex justify-end"><button type="button" onClick={() => switchTab('forgot')} className="text-xs text-accent-lavender hover:underline">Forgot password?</button></div>}
 
             <ErrorNote>{serverError}</ErrorNote>
             {info && (
               <div className="rounded-lg border border-[#1a5350] bg-[#0f3331]/60 px-3 py-2 text-sm text-[#9fe5d3]">
                 {info.message}
-                {info.dev_reset_link && <p className="mt-1 text-xs text-mist-300">Development mode (no email service configured): <Link className="text-accent-blue underline" to={info.dev_reset_link.replace(/^https?:\/\/[^/]+/, '')}>open reset link</Link></p>}
+                {info.dev_reset_link && <p className="mt-1 text-xs text-mist-300">Development mode (no email service configured): <Link className="text-accent-lavender underline" to={info.dev_reset_link.replace(/^https?:\/\/[^/]+/, '')}>open reset link</Link></p>}
               </div>
             )}
 
@@ -163,8 +163,8 @@ export default function Login({ initialTab = 'login' }) {
           </form>
 
           <p className="mt-6 text-center text-sm text-mist-400">
-            {tab === 'login' ? <>New to MODGUARD? <button onClick={() => switchTab('register')} className="font-medium text-accent-blue hover:underline">Create an account</button></>
-              : <>Already have an account? <button onClick={() => switchTab('login')} className="font-medium text-accent-blue hover:underline">Sign in</button></>}
+            {tab === 'login' ? <>New to MODGUARD? <button onClick={() => switchTab('register')} className="font-medium text-accent-lavender hover:underline">Create an account</button></>
+              : <>Already have an account? <button onClick={() => switchTab('login')} className="font-medium text-accent-lavender hover:underline">Sign in</button></>}
           </p>
 
           <div className="mt-8 rounded-lg border border-dashed border-ink-500 px-4 py-3">

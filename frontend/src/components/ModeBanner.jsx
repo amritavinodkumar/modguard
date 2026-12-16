@@ -15,8 +15,8 @@ export default function ModeBanner({ empty }) {
           ? connected.length ? `Showing comments fetched from your connected ${connected.join(' & ')} account(s) via official APIs.` : 'No platform account connected yet.'
           : 'Showing uploaded datasets and synthetic sample comments (not real user data).'}
       </span>
-      {live && !connected.length && <Link to="/accounts" className="ml-auto text-accent-blue hover:underline">Connect an account →</Link>}
-      {!live && empty && <Link to="/analysis" className="ml-auto text-accent-blue hover:underline">Load sample comments →</Link>}
+      {live && !connected.length && <Link to="/accounts" className="ml-auto text-accent-lavender hover:underline">Connect an account →</Link>}
+      {!live && empty && <Link to="/analysis" className="ml-auto text-accent-lavender hover:underline">Load sample comments →</Link>}
     </div>
   )
 }

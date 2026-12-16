@@ -6,7 +6,7 @@ import { api } from '../lib/api'
 import { fmtDate, titleCase } from '../lib/format'
 
 const FIELD_HELP = { text: 'Comment text (required)', post_id: 'Post / video ID or URL', author_id: 'Author ID / username', author_name: 'Author display name', timestamp: 'Timestamp', language: 'Language code', label: 'Ground-truth label', platform: 'Platform (instagram/youtube)', comment_id: 'Comment ID' }
-const STATUS = { validated: 'text-accent-blue', importing: 'text-[#e8b851]', analyzing: 'text-[#e8b851]', imported: 'text-[#4fd1b5]', analyzed: 'text-[#4fd1b5]', failed: 'text-[#f08a7e]' }
+const STATUS = { validated: 'text-accent-lavender', importing: 'text-[#e8b851]', analyzing: 'text-[#e8b851]', imported: 'text-[#4fd1b5]', analyzed: 'text-[#4fd1b5]', failed: 'text-[#f08a7e]' }
 
 export default function Datasets() {
   const [list, setList] = useState(null)
@@ -52,9 +52,9 @@ export default function Datasets() {
         <div className="min-w-0 space-y-4">
           <Card>
             <div onDragOver={(e) => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files[0]) }}
-              className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors ${drag ? 'border-accent-blue bg-accent-blue/5' : 'border-ink-500'}`}>
-              {busy === 'upload' ? <Spinner size={28} className="text-accent-blue" /> : <UploadCloud size={30} className="text-mist-400" />}
-              <p className="mt-3 text-sm font-medium">Drag & drop a dataset file, or <button className="text-accent-blue hover:underline" onClick={() => input.current.click()}>browse</button></p>
+              className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors ${drag ? 'border-accent-lavender bg-accent-lavender/5' : 'border-ink-500'}`}>
+              {busy === 'upload' ? <Spinner size={28} className="text-accent-lavender" /> : <UploadCloud size={30} className="text-mist-400" />}
+              <p className="mt-3 text-sm font-medium">Drag & drop a dataset file, or <button className="text-accent-lavender hover:underline" onClick={() => input.current.click()}>browse</button></p>
               <p className="mt-1 text-xs text-mist-500">CSV (with header row), JSON array, {'{"comments": [...]}'} or JSON Lines · UTF-8 · up to 10 MB</p>
               <input ref={input} type="file" accept=".csv,.json,.jsonl,text/csv,application/json" className="hidden" onChange={(e) => upload(e.target.files[0])} />
             </div>
@@ -112,11 +112,11 @@ export default function Datasets() {
                       <p className="mt-1 text-xs"><span className={`font-medium ${STATUS[d.status]}`}>{titleCase(d.status)}</span>
                         {['importing', 'analyzing'].includes(d.status) && <Spinner size={11} className="ml-1 inline" />}
                         <span className="text-mist-400"> · {d.imported_rows}/{d.total_rows} imported{d.duplicate_rows ? ` · ${d.duplicate_rows} dupes` : ''}{d.skipped_rows ? ` · ${d.skipped_rows} skipped` : ''}{d.analyzed_rows ? ` · ${d.analyzed_rows} analysed` : ''}</span></p>
-                      {d.status === 'analyzing' && d.imported_rows > 0 && <div className="mt-1.5 h-1 rounded-full bg-ink-600"><div className="h-1 rounded-full bg-accent-blue transition-all" style={{ width: `${(100 * d.analyzed_rows) / d.imported_rows}%` }} /></div>}
+                      {d.status === 'analyzing' && d.imported_rows > 0 && <div className="mt-1.5 h-1 rounded-full bg-ink-600"><div className="h-1 rounded-full bg-accent-lavender transition-all" style={{ width: `${(100 * d.analyzed_rows) / d.imported_rows}%` }} /></div>}
                     </div>
                   </div>
                   <div className="mt-2 flex gap-3 pl-[30px] text-xs">
-                    {d.status === 'validated' && <button className="text-accent-blue hover:underline" onClick={() => openPreview(d.id)}>Map & import</button>}
+                    {d.status === 'validated' && <button className="text-accent-lavender hover:underline" onClick={() => openPreview(d.id)}>Map & import</button>}
                     {d.status !== 'validated' && <button className="text-mist-400 hover:text-mist-100" onClick={() => openPreview(d.id)}>Preview</button>}
                     <button className="inline-flex items-center gap-1 text-[#f08a7e] hover:underline" onClick={() => setDel(d)}><Trash2 size={12} /> Delete</button>
                   </div>

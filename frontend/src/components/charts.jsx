@@ -49,7 +49,7 @@ export function SentimentDonut({ data, height = 150 }) {
   )
 }
 
-export function HBar({ data, dataKey = 'value', nameKey = 'name', height = 260, color = SERIES[0], nameFormatter = titleCase }) {
+export function HBar({ data, dataKey = 'value', nameKey = 'name', height = 260, color = '#b8b0ff', nameFormatter = titleCase }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} layout="vertical" margin={{ left: 8, right: 16 }} barCategoryGap={6}>

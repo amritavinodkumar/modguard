@@ -45,13 +45,13 @@ function FetchPanel({ onFetched }) {
     <div className="space-y-4">
       <div className="flex gap-2">
         {[['youtube', 'YouTube', YouTubeGlyph], ['instagram', 'Instagram', InstagramGlyph]].map(([k, l, G]) => (
-          <button key={k} onClick={() => setPlatform(k)} className={`btn border ${platform === k ? 'border-accent-blue/60 bg-accent-blue/10 text-mist-100' : 'border-ink-600 text-mist-300 hover:bg-ink-700'}`}><G size={16} /> {l}</button>
+          <button key={k} onClick={() => setPlatform(k)} className={`btn border ${platform === k ? 'border-accent-lavender/60 bg-accent-lavender/10 text-mist-100' : 'border-ink-600 text-mist-300 hover:bg-ink-700'}`}><G size={16} /> {l}</button>
         ))}
       </div>
       {!connected ? (
         <div className="rounded-lg border border-dashed border-ink-500 p-4 text-sm text-mist-300">
           Live fetching uses the official {platform === 'youtube' ? 'YouTube Data API v3' : 'Instagram API'} and needs a connected account.
-          <Link to="/accounts" className="ml-1 text-accent-blue hover:underline">Connect {platform === 'youtube' ? 'YouTube' : 'Instagram'} →</Link>
+          <Link to="/accounts" className="ml-1 text-accent-lavender hover:underline">Connect {platform === 'youtube' ? 'YouTube' : 'Instagram'} →</Link>
           <p className="mt-2 text-xs text-mist-500">Platforms only allow reading and moderating comments on <b>your own</b> posts/videos. MODGUARD does not scrape public pages.</p>
         </div>
       ) : (
@@ -160,7 +160,7 @@ export default function PostAnalysis() {
       <Card bodyClass="p-0" className="mb-4">
         <div className="flex flex-wrap gap-1 border-b border-ink-600/60 px-3 pt-2">
           {[['fetch', 'Fetch from platform', Link2], ['sample', 'Sample comments', FlaskConical], ['upload', 'Upload dataset', Upload], ['text', 'Quick text test', Wand2]].map(([k, l, I]) => (
-            <button key={k} onClick={() => setTab(k)} className={`-mb-px flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${tab === k ? 'border-accent-blue text-mist-100' : 'border-transparent text-mist-400 hover:text-mist-100'}`}><I size={15} /> {l}</button>
+            <button key={k} onClick={() => setTab(k)} className={`-mb-px flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${tab === k ? 'border-accent-lavender text-mist-100' : 'border-transparent text-mist-400 hover:text-mist-100'}`}><I size={15} /> {l}</button>
           ))}
         </div>
         <div className="p-5">
@@ -201,14 +201,14 @@ export default function PostAnalysis() {
               ))}
             </ul>
           </Card>
-          <Card title={post?.title || 'Comments'} subtitle={post?.url ? <a href={post.url} target="_blank" rel="noreferrer noopener" className="text-accent-blue hover:underline">{post.url}</a> : null} bodyClass="p-0"
+          <Card title={post?.title || 'Comments'} subtitle={post?.url ? <a href={post.url} target="_blank" rel="noreferrer noopener" className="text-accent-lavender hover:underline">{post.url}</a> : null} bodyClass="p-0"
             action={<button className="btn-secondary px-2.5 py-1.5 text-xs" onClick={reanalyse} disabled={!!busy || !active}>{busy === 're' ? <Spinner size={13} /> : <RefreshCw size={13} />} Re-analyse</button>}>
             <div className="flex flex-wrap items-center gap-2 border-b border-ink-600/60 px-4 py-2.5">
               <Sparkles size={14} className="text-accent-cyan" />
               {Object.entries(stats).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
-                <button key={k} onClick={() => setFilter(filter === k ? '' : k)} className={`rounded-md ring-offset-2 ring-offset-ink-800 ${filter === k ? 'ring-1 ring-accent-blue' : ''}`}><CategoryBadge value={k} /><span className="ml-1 text-xs text-mist-400">{v}</span></button>
+                <button key={k} onClick={() => setFilter(filter === k ? '' : k)} className={`rounded-md ring-offset-2 ring-offset-ink-800 ${filter === k ? 'ring-1 ring-accent-lavender' : ''}`}><CategoryBadge value={k} /><span className="ml-1 text-xs text-mist-400">{v}</span></button>
               ))}
-              {filter && <button className="text-xs text-accent-blue" onClick={() => setFilter('')}>Clear</button>}
+              {filter && <button className="text-xs text-accent-lavender" onClick={() => setFilter('')}>Clear</button>}
             </div>
             {!comments ? <Loading /> : comments.items.length === 0 ? <Empty title="No comments" /> : comments.items.filter((c) => !filter || c.category === filter).map((c) => <CommentCard key={c.id} c={c} compact onAction={(action, cs) => setPending({ action, comments: cs })} />)}
           </Card>

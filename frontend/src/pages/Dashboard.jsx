@@ -59,7 +59,7 @@ export default function Dashboard() {
           </div>
 
           <div className="mt-4 grid gap-4 xl:grid-cols-5">
-            <Card title="Recent posts" className="xl:col-span-3" bodyClass="p-0" action={<Link to="/analysis" className="text-xs text-accent-blue hover:underline">Analyse a post</Link>}>
+            <Card title="Recent posts" className="xl:col-span-3" bodyClass="p-0" action={<Link to="/analysis" className="text-xs text-accent-lavender hover:underline">Analyse a post</Link>}>
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead className="border-b border-ink-600/60"><tr><th className="table-head">Post</th><th className="table-head text-right">Comments</th><th className="table-head text-right">Harmful</th><th className="table-head text-right">Spam</th><th className="table-head text-right">Health</th></tr></thead>
@@ -77,7 +77,7 @@ export default function Dashboard() {
                 </table>
               </div>
             </Card>
-            <Card title="Recent moderation activity" className="xl:col-span-2" bodyClass="p-0" action={<Link to="/history" className="text-xs text-accent-blue hover:underline">View history</Link>}>
+            <Card title="Recent moderation activity" className="xl:col-span-2" bodyClass="p-0" action={<Link to="/history" className="text-xs text-accent-lavender hover:underline">View history</Link>}>
               {d.recent_actions.length ? (
                 <ul className="divide-y divide-ink-700">
                   {d.recent_actions.map((a) => (

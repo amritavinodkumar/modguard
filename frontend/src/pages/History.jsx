@@ -43,7 +43,7 @@ export default function HistoryPage() {
                       {r.action === 'restore' ? <span className="text-mist-500">—</span> : r.restored ? <span className="text-[#4fd1b5]">Restored</span> : r.execution === 'failed' ? <span className="text-mist-500">—</span> : (
                         <div className="flex flex-col items-start gap-1">
                           <span className="text-mist-400">{RESTORE[r.restorable]}</span>
-                          {r.restorable !== 'no' && r.comment_id && <button className="inline-flex items-center gap-1 text-accent-blue hover:underline" onClick={() => setPending({ action: 'restore', comments: [{ id: r.comment_id, text: r.comment_text, author_name: r.author_name, source: r.source }] })}><RotateCcw size={12} /> Restore</button>}
+                          {r.restorable !== 'no' && r.comment_id && <button className="inline-flex items-center gap-1 text-accent-lavender hover:underline" onClick={() => setPending({ action: 'restore', comments: [{ id: r.comment_id, text: r.comment_text, author_name: r.author_name, source: r.source }] })}><RotateCcw size={12} /> Restore</button>}
                         </div>
                       )}
                     </td>
