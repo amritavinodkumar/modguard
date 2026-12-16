@@ -7,3 +7,6 @@ backend/.venv/
 backend/uploads/
 __pycache__/
 .pytest_cache/
+# ModGuard datasets and trained ML models
+data/raw/
+backend/ml/models/
