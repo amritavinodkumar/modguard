@@ -90,24 +90,81 @@ def _run_heuristic(items: list[dict], blocked_terms: list[str]) -> dict[str, dic
     return {it["id"]: heuristic.analyze_one(it["text"], blocked_terms) for it in items}
 
 
+class GeminiError(Exception):
+    """A Gemini API failure with a human-readable hint (never contains the API key)."""
+
+
+FALLBACK_MODEL = "gemini-flash-latest"  # Google's always-current Flash alias
+# A moderation tool must be able to read abusive text, so Gemini's own content filters are relaxed
+# for classification. The model only labels comments; it never generates harmful content.
+SAFETY_OFF = [{"category": c, "threshold": "BLOCK_NONE"} for c in (
+    "HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH",
+    "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT")]
+
+
+def _gemini_hint(code: int, status: str, message: str, model: str) -> str:
+    m = (message or "").lower()
+    if code == 400 and ("api key" in m or status == "INVALID_ARGUMENT" and "key" in m):
+        return "API key not valid. Copy it again from Google AI Studio into GEMINI_API_KEY (no spaces or quotes)."
+    if code == 403:
+        return f"Key not allowed to use the Gemini API ({message}). Create the key in Google AI Studio, or enable the Generative Language API for its project."
+    if code == 404:
+        return f"Model '{model}' not found. Set GEMINI_MODEL in backend/.env to a current model, e.g. {FALLBACK_MODEL}."
+    if code == 429:
+        return "Gemini rate limit or free-tier quota reached. Wait a minute and try again, or lower ANALYSIS_BATCH_SIZE."
+    if code >= 500:
+        return f"Gemini service error {code}. Try again shortly."
+    return f"HTTP {code} {status}: {message}"
+
+
+def _gemini_call(client: httpx.Client, model: str, payload: dict) -> str:
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    r = client.post(url, json=payload, headers={"x-goog-api-key": settings.gemini_api_key})
+    if r.status_code >= 400:
+        try:
+            err = r.json().get("error", {})
+        except ValueError:
+            err = {}
+        raise GeminiError(_gemini_hint(r.status_code, err.get("status", ""), err.get("message", r.text[:200]), model)) \
+            if r.status_code != 404 else GeminiError("404")
+    data = r.json()
+    cands = data.get("candidates") or []
+    if not cands or not cands[0].get("content", {}).get("parts"):
+        reason = (cands[0].get("finishReason") if cands else None) or data.get("promptFeedback", {}).get("blockReason") or "empty response"
+        raise GeminiError(f"Gemini returned no result ({reason}).")
+    return cands[0]["content"]["parts"][0]["text"]
+
+
 def _run_gemini(items: list[dict], context: str) -> dict[str, dict]:
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent"
     results: dict[str, dict] = {}
     size = max(1, settings.analysis_batch_size)
-    with httpx.Client(timeout=60) as client:
+    model = settings.gemini_model
+    with httpx.Client(timeout=90) as client:
         for i in range(0, len(items), size):
             batch = items[i:i + size]
             payload = {
                 "contents": [{"role": "user", "parts": [{"text": GEMINI_PROMPT.format(
                     context=context,
                     comments=json.dumps([{"id": b["id"], "text": b["text"]} for b in batch], ensure_ascii=False))}]}],
+                "safetySettings": SAFETY_OFF,
                 "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json",
                                      "responseSchema": GEMINI_SCHEMA},
             }
-            r = client.post(url, json=payload, headers={"x-goog-api-key": settings.gemini_api_key})
-            r.raise_for_status()
-            text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-            for row in json.loads(text):
+            try:
+                text = _gemini_call(client, model, payload)
+            except GeminiError as e:
+                if str(e) != "404":
+                    raise
+                if model == FALLBACK_MODEL:
+                    raise GeminiError(_gemini_hint(404, "NOT_FOUND", "", model))
+                log.warning("Gemini model %s not found; retrying with %s. Set GEMINI_MODEL to silence this.", model, FALLBACK_MODEL)
+                model = FALLBACK_MODEL
+                text = _gemini_call(client, model, payload)
+            try:
+                rows = json.loads(text)
+            except json.JSONDecodeError:
+                raise GeminiError("Gemini returned malformed JSON.")
+            for row in rows:
                 results[str(row.get("id"))] = row
     return results
 
@@ -222,7 +279,8 @@ def analyze_batch(items: list[dict], prefs=None) -> tuple[dict[str, dict], str, 
             raw = _run_gemini(items, context)
             engine = "gemini"
         except Exception as exc:  # noqa: BLE001
-            warnings.append(f"Gemini request failed ({type(exc).__name__}); used demo analyzer.")
+            reason = str(exc) if isinstance(exc, GeminiError) else f"{type(exc).__name__}: {exc}"[:200]
+            warnings.append(f"Gemini failed: {reason} Used the demo analyzer instead.")
             log.warning("gemini failed: %s", exc)
 
     out: dict[str, dict] = {}
