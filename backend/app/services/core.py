@@ -1,9 +1,11 @@
 """Glue between DB models and the services: running analysis, token handling, executing moderation."""
 from __future__ import annotations
 
+import logging
+import threading
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .. import models
@@ -50,6 +52,7 @@ def analyze_comments(db: Session, user: models.User, comments: list[models.Comme
         c.recommended_action, c.requires_review = r["recommended_action"], r["requires_human_review"]
         c.flagged, c.signals = r["flagged"], r.get("signals", [])
         c.detected_language, c.analysis_engine, c.analyzed_at = r.get("language"), r["engine"], r["analyzed_at"]
+        c.analysis_version = analyzer.ANALYSIS_VERSION
     db.commit()
     return {"analyzed": len(comments), "engine": engine, "warnings": warnings}
 
@@ -81,20 +84,45 @@ def creator_examples(db: Session, user: models.User, limit: int = 12) -> list[di
     return out
 
 
-def retry_with_ai(db: Session, user: models.User, limit: int = 50) -> int:
-    """Comments that fell back to the built-in rules (for example because Gemini timed out) are sent to the AI
-    again in the background, so they get a full analysis without the creator pressing anything.
-    Only comments still waiting for a decision are re-checked; nothing the creator already acted on changes."""
-    if analyzer.engine_status()["active"] == "demo":
-        return 0
-    todo = db.scalars(select(models.Comment)
-                      .where(models.Comment.user_id == user.id, models.Comment.status == "pending",
-                             models.Comment.analyzed.is_(True), models.Comment.analysis_engine == "demo")
-                      .order_by(models.Comment.published_at.desc()).limit(limit)).all()
-    if not todo:
-        return 0
-    analyze_comments(db, user, todo)
-    return sum(1 for c in todo if c.analysis_engine != "demo")
+_refreshing: set[int] = set()
+_refresh_guard = threading.Lock()
+
+
+def retry_with_ai(db: Session, user: models.User, limit: int | None = None) -> int:
+    """Keeps analysis current without the creator pressing anything. Re-analyses comments still waiting for a
+    decision that (a) were analysed by an older version of the rules / prompt, or (b) fell back to the built-in
+    rules (for example because Gemini timed out) while an AI engine is configured.
+    Comments the creator already acted on are never changed. Returns how many were re-analysed."""
+    with _refresh_guard:
+        if user.id in _refreshing:
+            return 0
+        _refreshing.add(user.id)
+    try:
+        ai_on = analyzer.engine_status()["active"] != "demo"
+        C = models.Comment
+        stale = or_(C.analysis_version.is_(None), C.analysis_version < analyzer.ANALYSIS_VERSION)
+        cond = or_(stale, C.analysis_engine == "demo") if ai_on else stale
+        todo = db.scalars(select(C).where(C.user_id == user.id, C.status == "pending", C.analyzed.is_(True), cond)
+                          .order_by(C.published_at.desc()).limit(limit or (50 if ai_on else 500))).all()
+        if todo:
+            analyze_comments(db, user, todo)
+        return len(todo)
+    finally:
+        with _refresh_guard:
+            _refreshing.discard(user.id)
+
+
+def refresh_in_background(user_id: int) -> None:
+    """Run retry_with_ai with its own database session (used after a browser-triggered sync)."""
+    from ..database import SessionLocal
+    with SessionLocal() as db:
+        user = db.get(models.User, user_id)
+        if user:
+            try:
+                retry_with_ai(db, user)
+            except Exception:  # noqa: BLE001
+                db.rollback()
+                logging.getLogger("modguard.sync").exception("analysis refresh failed for user %s", user_id)
 
 
 def awaiting_ai(db: Session, user: models.User) -> int:

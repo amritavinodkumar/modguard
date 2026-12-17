@@ -2,7 +2,7 @@
 import logging
 import threading
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,7 +11,7 @@ from .. import models
 from ..config import get_settings
 from ..database import get_db
 from ..security import decrypt, get_current_user
-from ..services.core import account_token, analyze_comments, now
+from ..services.core import account_token, analyze_comments, now, refresh_in_background
 from ..services.ingest import existing_hashes, get_or_create_post, parse_ts, store_comment
 from ..services.platforms import PlatformError, instagram, parse_youtube_id, youtube
 
@@ -233,6 +233,9 @@ def sync_user(db: Session, user: models.User, background: bool = False) -> dict:
 
 
 @router.post("/sync")
-def sync(user=Depends(get_current_user), db: Session = Depends(get_db)):
-    """Called by the dashboard on a timer (and the Sync button) so the app stays current without manual fetching."""
-    return sync_user(db, user)
+def sync(background: BackgroundTasks, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    """Called by the dashboard on a timer (and the Sync button) so the app stays current without manual fetching.
+    Afterwards, outdated or rule-only analyses are refreshed in the background."""
+    res = sync_user(db, user)
+    background.add_task(refresh_in_background, user.id)
+    return res

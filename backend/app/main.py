@@ -48,7 +48,7 @@ def run_auto_sync_once() -> int:
             try:  # comments that earlier fell back to the rules get another AI attempt
                 fixed = retry_with_ai(db, user)
                 if fixed:
-                    log.info("auto-retry user %s: %s comment(s) re-analysed by the AI", uid, fixed)
+                    log.info("auto-refresh user %s: %s comment(s) re-analysed", uid, fixed)
             except Exception:  # noqa: BLE001
                 db.rollback()
                 log.exception("AI retry failed for user %s", uid)

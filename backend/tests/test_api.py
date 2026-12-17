@@ -437,3 +437,24 @@ def test_rule_analysed_comments_are_retried_with_ai_and_corrections_learned(monk
     assert "earlier decisions" in seen["context"] and first["text"][:30] in seen["context"]
     st = c.get("/api/analysis/status", headers=h).json()
     assert st["awaiting_ai"] == 0 and st["learned_examples"] == 1
+
+
+def test_outdated_analysis_is_refreshed_automatically(monkeypatch):
+    """Comments analysed by an older version (e.g. 'Shitty work! Yuck' left as Safe 50%) are re-analysed with the
+    current rules on the next sync, without the creator doing anything."""
+    from app import models
+    from app.database import SessionLocal
+
+    h, _ = connect_youtube("stale@example.com", monkeypatch)
+    c.post("/api/accounts/sync", headers=h)
+    uid = c.get("/api/auth/me", headers=h).json()["id"]
+    with SessionLocal() as db:
+        cm = db.query(models.Comment).filter_by(user_id=uid).first()
+        cm.text = "Shitty work! Yuck"
+        cm.sentiment, cm.category, cm.severity, cm.confidence = "neutral", "safe", "none", 0.5
+        cm.recommended_action, cm.flagged, cm.analysis_version = "approve", False, None
+        cid = cm.id
+        db.commit()
+    c.post("/api/accounts/sync", headers=h)  # the refresh runs as a background task after the response
+    got = next(i for i in c.get("/api/comments?page_size=100", headers=h).json()["items"] if i["id"] == cid)
+    assert got["category"] != "safe" and got["recommended_action"] != "approve" and got["sentiment"] == "negative"

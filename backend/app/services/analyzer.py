@@ -23,6 +23,10 @@ settings = get_settings()
 
 CATEGORIES = ["safe", "criticism", "negative_opinion", "sarcasm", "joke", "spam", "profanity",
               "harassment", "hate_speech", "threat", "sexual", "blocked_term"]
+# Raise this whenever the rules or the AI prompt change: comments still waiting for a decision that were
+# analysed by an older version are then re-analysed automatically, so improvements reach existing comments.
+ANALYSIS_VERSION = 4
+
 HARMFUL = {"harassment", "hate_speech", "threat", "sexual", "profanity", "blocked_term"}
 SEVERITIES = ["none", "low", "medium", "high", "critical"]
 ACTIONS = ["approve", "review", "hide", "reject"]

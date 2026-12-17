@@ -32,6 +32,9 @@ def ensure_schema() -> None:
         if "username" not in cols:
             conn.execute(text("ALTER TABLE users ADD COLUMN username VARCHAR(40)"))
         conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_username ON users (username)"))
+    if "analysis_version" not in {c["name"] for c in inspect(engine).get_columns("comments")}:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE comments ADD COLUMN analysis_version INTEGER"))
 
 
 def get_db():

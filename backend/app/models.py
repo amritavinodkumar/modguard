@@ -157,6 +157,7 @@ class Comment(Base):
     signals: Mapped[list] = mapped_column(JSON, default=list)
     detected_language: Mapped[str | None] = mapped_column(String(20))
     analysis_engine: Mapped[str | None] = mapped_column(String(20))
+    analysis_version: Mapped[int | None] = mapped_column(Integer)
     analyzed_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
