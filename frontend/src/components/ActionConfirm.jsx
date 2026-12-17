@@ -7,11 +7,11 @@ import { useToast } from './Toast'
 
 const DESCRIPTIONS = {
   approve: 'Marks the comment(s) as reviewed and acceptable. Hidden/held live comments are made visible again.',
-  hide: 'Instagram: hides the comment from everyone except its author and you (reversible). Demo/dataset: hidden inside MODGUARD only.',
+  hide: 'Instagram: hides the comment from everyone except its author and you (reversible).',
   unhide: 'Makes a hidden comment visible again.',
   hold: 'YouTube: moves the comment to "Held for review" in YouTube Studio.',
   reject: 'YouTube: rejects the comment so it is no longer public. Restoring may be possible from YouTube Studio but is not guaranteed.',
-  delete: 'Instagram: permanently deletes the comment. This cannot be undone on Instagram. Demo/dataset: removed inside MODGUARD only.',
+  delete: 'Instagram: permanently deletes the comment. This cannot be undone on Instagram.',
   restore: 'Reverts the comment to pending. For live comments, MODGUARD attempts to unhide/republish where the platform allows.',
 }
 
@@ -38,12 +38,12 @@ export default function ActionConfirm({ pending, onClose, onDone }) {
       footer={<><button className="btn-ghost" onClick={onClose} disabled={busy}>Cancel</button><button className={destructive ? 'btn-danger' : 'btn-primary'} onClick={run} disabled={busy}>{busy && <Spinner />}{ACTION_LABEL[action]}</button></>}>
       <p className="text-sm text-mist-300">{DESCRIPTIONS[action]}</p>
       {live.length > 0 && (
-        <div className="mt-3 flex gap-2 rounded-lg border border-[#5c4719] bg-[#3a2e14]/50 px-3 py-2 text-xs text-[#f0d28f]">
+        <div className="mt-3 flex gap-2 rounded-xl border border-warn/25 bg-warn/[0.06] px-3 py-2 text-xs text-warn">
           <AlertTriangle size={15} className="shrink-0" /> {live.length} live comment(s) will be changed on the platform via the official API.
         </div>
       )}
       <ul className="mt-3 max-h-48 space-y-1.5 overflow-y-auto">
-        {comments.slice(0, 20).map((c) => <li key={c.id} className="truncate rounded-md bg-ink-850 px-3 py-1.5 text-xs text-mist-300"><span className="text-mist-500">{handle(c.author_name)}</span> {c.text}</li>)}
+        {comments.slice(0, 20).map((c) => <li key={c.id} className="truncate rounded-lg bg-white/[0.04] px-3 py-1.5 text-xs text-mist-300"><span className="text-mist-500">{handle(c.author_name)}</span> {c.text}</li>)}
         {comments.length > 20 && <li className="text-xs text-mist-500">+ {comments.length - 20} more</li>}
       </ul>
     </Modal>

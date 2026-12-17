@@ -21,9 +21,8 @@ export function AuthProvider({ children }) {
 
   const acceptSession = (s) => { setToken(s.access_token); setUser(s.user) }
   const logout = () => { setToken(null); setUser(null) }
-  const setMode = async (mode) => setUser(await api('/auth/mode', { method: 'PUT', body: { mode } }))
 
-  return <AuthCtx.Provider value={{ user, setUser, loading, acceptSession, logout, refresh, setMode }}>{children}</AuthCtx.Provider>
+  return <AuthCtx.Provider value={{ user, setUser, loading, acceptSession, logout, refresh }}>{children}</AuthCtx.Provider>
 }
 
 export const useAuth = () => useContext(AuthCtx)

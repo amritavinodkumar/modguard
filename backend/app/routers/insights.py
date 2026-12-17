@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api", tags=["insights"])
 
 
 def _data(db, user, scope=None):
-    srcs = mode_sources(user) if scope != "all" else {"sample", "dataset", "instagram", "youtube"}
+    srcs = mode_sources(user)
     comments = db.scalars(select(models.Comment).where(models.Comment.user_id == user.id,
                                                        models.Comment.source.in_(srcs))
                           .options(selectinload(models.Comment.post))).all()
@@ -28,18 +28,18 @@ def _data(db, user, scope=None):
 
 @router.get("/dashboard")
 def dashboard(scope: str | None = None, user=Depends(get_current_user), db: Session = Depends(get_db)):
-    return {"mode": user.active_mode, **analytics.overview(*_data(db, user, scope))}
+    return {"mode": "live", **analytics.overview(*_data(db, user, scope))}
 
 
 @router.get("/analytics/health")
 def health(scope: str | None = None, user=Depends(get_current_user), db: Session = Depends(get_db)):
-    return {"mode": user.active_mode, **analytics.health(*_data(db, user, scope))}
+    return {"mode": "live", **analytics.health(*_data(db, user, scope))}
 
 
 @router.get("/intelligence")
 def intelligence(scope: str | None = None, user=Depends(get_current_user), db: Session = Depends(get_db)):
     comments, _, _ = _data(db, user, scope)
-    return {"mode": user.active_mode, **patterns.analyze_patterns(comments)}
+    return {"mode": "live", **patterns.analyze_patterns(comments)}
 
 
 class PrefsIn(BaseModel):

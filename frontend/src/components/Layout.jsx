@@ -1,12 +1,15 @@
-import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, ScanSearch, ShieldCheck, Radar, HeartPulse, SlidersHorizontal, History, Link2, Database, Settings,
-  LogOut, Menu, X, FlaskConical, Radio,
+  LayoutDashboard, ScanSearch, ShieldCheck, Radar, HeartPulse, SlidersHorizontal, History, Link2, Settings,
+  LogOut, Menu, X, RefreshCw, Plus,
 } from 'lucide-react'
 import Logo from './Logo'
+import Background from './Background'
+import { LiveDot } from './ui'
 import { useAuth } from '../context/AuthContext'
-import { useToast } from './Toast'
+import { SyncProvider, useSync } from '../context/SyncContext'
+import { timeAgo } from '../lib/format'
 
 const NAV = [
   { section: 'Monitor', items: [
@@ -22,50 +25,72 @@ const NAV = [
   { section: 'Configure', items: [
     { to: '/preferences', label: 'Creator Preferences', icon: SlidersHorizontal },
     { to: '/accounts', label: 'Connected Accounts', icon: Link2 },
-    { to: '/datasets', label: 'Dataset Management', icon: Database },
     { to: '/settings', label: 'Settings', icon: Settings },
   ] },
 ]
 
-function ModeSwitch() {
-  const { user, setMode } = useAuth()
-  const toast = useToast()
-  const live = user?.active_mode === 'live'
-  const change = async (m) => {
-    if (m === user.active_mode) return
-    try { await setMode(m); toast(m === 'live' ? 'Switched to Live Account mode' : 'Switched to Dataset mode', 'info') } catch (e) { toast(e.message, 'error') }
+function LiveStatus() {
+  const { syncing, lastSync, hasAccounts, syncNow } = useSync()
+  if (!hasAccounts) {
+    return (
+      <Link to="/accounts" className="btn-secondary btn-sm"><Plus size={14} /> Connect an account</Link>
+    )
   }
   return (
-    <div className="flex items-center rounded-lg border border-white/[0.06] bg-ink-850 p-0.5 text-xs shadow-[inset_0_2px_4px_rgba(0,0,0,0.4)]" role="radiogroup" aria-label="Analysis mode">
-      <button role="radio" aria-checked={!live} onClick={() => change('dataset')} className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium transition-colors ${!live ? 'bg-accent-lavender/20 text-mist-100 shadow-soft' : 'text-mist-400 hover:text-mist-200'}`}>
-        <FlaskConical size={13} /> Dataset mode
-      </button>
-      <button role="radio" aria-checked={live} onClick={() => change('live')} className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium transition-colors ${live ? 'bg-accent-cyan/20 text-mist-100 shadow-soft' : 'text-mist-400 hover:text-mist-200'}`}>
-        <Radio size={13} /> Live accounts
+    <div className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-black/40 py-1 pl-3 pr-1 backdrop-blur">
+      <LiveDot state={syncing ? 'busy' : 'on'} />
+      <span className="ml-2 hidden text-xs text-mist-300 sm:inline">
+        {syncing ? 'Syncing comments…' : <>Live <span className="text-mist-500">· synced {timeAgo(lastSync)}</span></>}
+      </span>
+      <button onClick={() => syncNow(true)} disabled={syncing} title="Fetch new comments now" aria-label="Sync now"
+        className="ml-1 rounded-full p-1.5 text-mist-300 transition hover:bg-white/10 hover:text-mist-100 disabled:opacity-60">
+        <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
       </button>
     </div>
   )
 }
 
-export default function Layout() {
+// Moves a soft light inside whichever card the pointer is over (CSS vars --mx/--my, used by .card).
+function useSpotlight() {
+  const last = useRef(null)
+  return useCallback((e) => {
+    const card = e.target.closest?.('.card')
+    if (last.current && last.current !== card) { last.current.style.removeProperty('--mx'); last.current.style.removeProperty('--my') }
+    last.current = card
+    if (!card) return
+    const r = card.getBoundingClientRect()
+    card.style.setProperty('--mx', `${e.clientX - r.left}px`)
+    card.style.setProperty('--my', `${e.clientY - r.top}px`)
+  }, [])
+}
+
+function Shell() {
   const { user, logout } = useAuth()
   const [open, setOpen] = useState(false)
   const nav = useNavigate()
+  const loc = useLocation()
+  const spotlight = useSpotlight()
   const initials = (user?.name || 'U').split(' ').map((s) => s[0]).join('').slice(0, 2).toUpperCase()
+  useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname])
 
   const sidebar = (
     <nav className="flex h-full flex-col">
-      <div className="flex h-16 items-center px-5"><Logo /></div>
-      <div className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
+      <div className="flex h-[68px] items-center px-6"><Logo /></div>
+      <div className="flex-1 space-y-7 overflow-y-auto px-3 py-4">
         {NAV.map((g) => (
           <div key={g.section}>
-            <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-mist-500">{g.section}</p>
-            <ul className="space-y-0.5">
+            <p className="eyebrow mb-2 px-3">{g.section}</p>
+            <ul className="space-y-1">
               {g.items.map(({ to, label, icon: Icon }) => (
                 <li key={to}>
                   <NavLink to={to} onClick={() => setOpen(false)}
-                    className={({ isActive }) => `group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${isActive ? 'bg-accent-lavender/[0.12] text-mist-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_4px_12px_-6px_rgba(184,176,255,0.45)] ring-1 ring-inset ring-accent-lavender/20' : 'text-mist-300 hover:bg-white/[0.04] hover:text-mist-100'}`}>
-                    {({ isActive }) => (<><Icon size={17} className={isActive ? 'text-accent-lavender' : 'text-mist-500 group-hover:text-mist-300'} />{label}</>)}
+                    className={({ isActive }) => `group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-200 ${isActive
+                      ? 'bg-gradient-to-r from-accent-cyan/[0.14] via-accent-lavender/[0.12] to-transparent text-mist-100 ring-1 ring-inset ring-white/[0.08]'
+                      : 'text-mist-400 hover:translate-x-0.5 hover:bg-white/[0.04] hover:text-mist-100'}`}>
+                    {({ isActive }) => (<>
+                      {isActive && <span className="absolute -left-3 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-gradient-to-b from-accent-cyan via-accent-lavender to-accent-pink shadow-[0_0_12px_rgba(196,181,253,0.8)]" />}
+                      <Icon size={17} className={`transition-colors ${isActive ? 'text-accent-lavender' : 'text-mist-500 group-hover:text-accent-cyan'}`} />{label}
+                    </>)}
                   </NavLink>
                 </li>
               ))}
@@ -73,41 +98,45 @@ export default function Layout() {
           </div>
         ))}
       </div>
-      <div className="border-t border-ink-700 p-3">
-        <div className="flex items-center gap-3 rounded-lg px-2 py-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-accent-lavender/40 to-accent-cyan/30 text-xs font-semibold text-mist-100 shadow-soft">{initials}</span>
+      <div className="border-t border-white/[0.06] p-3">
+        <div className="flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-white/[0.04]">
+          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent-cyan/50 via-accent-lavender/50 to-accent-pink/50 text-xs font-semibold text-white ring-1 ring-white/20">{initials}</span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-mist-100">{user?.name}</p>
-            <p className="truncate text-xs text-mist-500">{user?.is_demo ? 'Demo account' : user?.email || `${user?.auth_provider} sign-in`}</p>
+            <p className="truncate text-xs text-mist-500">{user?.email || `${user?.auth_provider} sign-in`}</p>
           </div>
-          <button onClick={() => { logout(); nav('/login') }} className="rounded-md p-1.5 text-mist-400 hover:bg-ink-700 hover:text-mist-100" title="Sign out" aria-label="Sign out"><LogOut size={16} /></button>
+          <button onClick={() => { logout(); nav('/login') }} className="rounded-full p-2 text-mist-400 transition hover:bg-white/10 hover:text-mist-100" title="Sign out" aria-label="Sign out"><LogOut size={16} /></button>
         </div>
       </div>
     </nav>
   )
 
   return (
-    <div className="min-h-screen bg-ink-900">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-ink-700 bg-ink-950 lg:block">{sidebar}</aside>
+    <div className="relative min-h-screen" onPointerMove={spotlight}>
+      <Background />
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-white/[0.06] bg-black/50 backdrop-blur-2xl lg:block">{sidebar}</aside>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
-          <aside className="relative h-full w-72 border-r border-ink-700 bg-ink-950">
-            <button className="absolute right-3 top-4 text-mist-400" onClick={() => setOpen(false)} aria-label="Close menu"><X size={20} /></button>
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setOpen(false)} />
+          <aside className="fade-in relative h-full w-72 border-r border-white/[0.06] bg-ink-850">
+            <button className="absolute right-3 top-5 text-mist-400" onClick={() => setOpen(false)} aria-label="Close menu"><X size={20} /></button>
             {sidebar}
           </aside>
         </div>
       )}
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-ink-700 bg-ink-900/90 px-4 backdrop-blur sm:px-6">
-          <button className="rounded-md p-1.5 text-mist-300 hover:bg-ink-700 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
+        <header className="sticky top-0 z-20 flex h-[68px] items-center gap-3 border-b border-white/[0.06] bg-ink-900/60 px-4 backdrop-blur-2xl sm:px-6 lg:px-8">
+          <button className="rounded-full p-2 text-mist-300 hover:bg-white/10 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
           <div className="lg:hidden"><Logo withText={false} /></div>
           <div className="flex-1" />
-          {user?.is_demo && <span className="chip hidden bg-accent-violet/10 text-accent-violet ring-accent-violet/30 sm:inline-flex">Demo account · synthetic sample data</span>}
-          <ModeSwitch />
+          <LiveStatus />
         </header>
-        <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8"><Outlet /></main>
+        <main key={loc.pathname} className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-8"><Outlet /></main>
       </div>
     </div>
   )
+}
+
+export default function Layout() {
+  return <SyncProvider><Shell /></SyncProvider>
 }

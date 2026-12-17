@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import Background from '../components/Background'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Loading, ErrorNote } from '../components/ui'
+import { ErrorNote } from '../components/ui'
 import { api } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 
@@ -19,8 +20,9 @@ export default function OAuthComplete() {
       .catch((e) => setErr(e.message))
   }, [params, acceptSession, nav])
   return (
-    <div className="flex min-h-screen items-center justify-center bg-ink-900 px-5">
-      {err ? <div className="w-full max-w-sm space-y-4"><ErrorNote>{err}</ErrorNote><Link to="/login" className="btn-secondary w-full">Back to sign in</Link></div> : <Loading label="Completing sign-in…" />}
+    <div className="relative flex min-h-screen items-center justify-center px-5">
+      <Background />
+      {err ? <div className="w-full max-w-sm space-y-4"><ErrorNote>{err}</ErrorNote><Link to="/login" className="btn-secondary w-full">Back to sign in</Link></div> : <div className="card flex items-center gap-3 px-6 py-4 text-sm text-mist-300"><span className="live-dot busy" /> Completing sign-in…</div>}
     </div>
   )
 }

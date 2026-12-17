@@ -54,34 +54,34 @@ export default function BulkRemoveTray({ initial, title, onClose, onDone }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onMouseDown={phase === 'running' ? undefined : onClose} role="dialog" aria-modal="true" aria-label="Review comments before removing">
-      <aside className="fade-in flex h-full w-full max-w-xl flex-col border-l border-white/[0.06] bg-ink-900 shadow-card" onMouseDown={(e) => e.stopPropagation()}>
-        <header className="flex items-start justify-between gap-3 border-b border-ink-600/60 px-5 py-4">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm" onMouseDown={phase === 'running' ? undefined : onClose} role="dialog" aria-modal="true" aria-label="Review comments before removing">
+      <aside className="fade-in flex h-full w-full max-w-xl flex-col border-l border-white/[0.08] bg-ink-850/95 shadow-glow backdrop-blur-2xl" onMouseDown={(e) => e.stopPropagation()}>
+        <header className="flex items-start justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
           <div>
-            <h2 className="text-base font-semibold">{phase === 'done' ? 'Bulk removal finished' : 'Review before removing'}</h2>
+            <h2 className="text-base font-semibold text-mist-100">{phase === 'done' ? 'Bulk removal finished' : 'Review before removing'}</h2>
             <p className="mt-0.5 text-xs text-mist-400">{title}</p>
           </div>
-          <button onClick={onClose} disabled={phase === 'running'} className="text-mist-400 hover:text-mist-100 disabled:opacity-40" aria-label="Close"><X size={18} /></button>
+          <button onClick={onClose} disabled={phase === 'running'} className="rounded-full p-1 text-mist-400 transition hover:rotate-90 hover:bg-white/10 hover:text-mist-100 disabled:opacity-40" aria-label="Close"><X size={18} /></button>
         </header>
 
         {phase === 'done' ? (
           <div className="flex-1 overflow-y-auto p-5">
-            <div className="flex items-center gap-3 rounded-lg border border-[#1a5350] bg-[#0f3331]/60 p-4 text-sm text-[#9fe5d3]"><CheckCircle2 size={18} /> {result.ok} comment{result.ok === 1 ? '' : 's'} removed. Each one is logged in Moderation History.</div>
+            <div className="flex items-center gap-3 rounded-xl border border-good/25 bg-good/[0.06] p-4 text-sm text-good"><CheckCircle2 size={18} /> {result.ok} comment{result.ok === 1 ? '' : 's'} removed. Each one is logged in Moderation History.</div>
             {result.failed.length > 0 && (
               <div className="mt-4">
-                <p className="mb-2 text-sm font-medium text-[#f08a7e]">{result.failed.length} could not be removed</p>
-                <ul className="space-y-1.5">{result.failed.map((f) => <li key={f.comment_id} className="rounded-md bg-ink-850 px-3 py-2 text-xs"><p className="text-mist-200">{f.text}</p><p className="mt-0.5 text-[#f08a7e]">{f.error}</p></li>)}</ul>
+                <p className="mb-2 text-sm font-medium text-bad">{result.failed.length} could not be removed</p>
+                <ul className="space-y-1.5">{result.failed.map((f) => <li key={f.comment_id} className="rounded-md bg-white/[0.04] px-3 py-2 text-xs"><p className="text-mist-200">{f.text}</p><p className="mt-0.5 text-bad">{f.error}</p></li>)}</ul>
               </div>
             )}
           </div>
         ) : (
           <>
-            <div className="space-y-2 border-b border-ink-600/60 px-5 py-3 text-xs">
+            <div className="space-y-2 border-b border-white/[0.06] px-5 py-3 text-xs">
               <div className="flex flex-wrap gap-2">
-                {Object.entries(byAction).map(([k, v]) => <span key={k} className="chip bg-ink-700 text-mist-200 ring-ink-500">{v} × {k}</span>)}
+                {Object.entries(byAction).map(([k, v]) => <span key={k} className="chip bg-white/[0.05] text-mist-200 ring-white/10">{v} × {k}</span>)}
               </div>
               {soft.length > 0 && (
-                <div className="flex items-start gap-2 rounded-lg border border-[#5c4719] bg-[#3a2e14]/50 px-3 py-2 text-[#f0d28f]">
+                <div className="flex items-start gap-2 rounded-xl border border-warn/25 bg-warn/[0.06] px-3 py-2 text-warn">
                   <AlertTriangle size={14} className="mt-px shrink-0" />
                   <span className="flex-1">{soft.length} of these look like criticism, opinion or jokes rather than abuse. Removing honest feedback can hurt trust with your audience.</span>
                   <button onClick={keepSoft} className="shrink-0 font-semibold underline">Keep them</button>
@@ -90,34 +90,34 @@ export default function BulkRemoveTray({ initial, title, onClose, onDone }) {
               {permanent && <p className="text-mist-400">Instagram deletions are permanent. YouTube rejections can usually be reviewed again in YouTube Studio.</p>}
             </div>
 
-            <ul className="flex-1 divide-y divide-ink-700 overflow-y-auto">
+            <ul className="flex-1 divide-y divide-white/[0.05] overflow-y-auto">
               {items.length === 0 && <li className="p-8 text-center text-sm text-mist-400">Nothing left to remove.</li>}
               {items.map((c) => (
-                <li key={c.id} className="flex gap-3 px-5 py-3">
+                <li key={c.id} className="fade-in flex gap-3 px-5 py-3 transition-colors hover:bg-white/[0.025]">
                   <div className="min-w-0 flex-1">
                     <p className="text-xs text-mist-400"><span className="font-medium text-mist-200">{handle(c.author_name)}</span> · {removeLabel(c.source)}</p>
                     <p className="mt-1 break-words text-sm text-mist-100">{c.text}</p>
-                    <div className="mt-1.5 flex flex-wrap gap-1"><CategoryBadge value={c.category} /><SeverityBadge value={c.severity} /><PlatformBadge platform={c.platform} source={c.source} /></div>
+                    <div className="mt-1.5 flex flex-wrap gap-1"><CategoryBadge value={c.category} /><SeverityBadge value={c.severity} /><PlatformBadge platform={c.platform} /></div>
                   </div>
-                  <button onClick={() => keep(c)} disabled={phase === 'running'} className="btn-secondary h-fit shrink-0 px-2.5 py-1 text-xs" title="Take this comment out of the removal list"><X size={13} /> Keep</button>
+                  <button onClick={() => keep(c)} disabled={phase === 'running'} className="btn-secondary btn-sm h-fit shrink-0" title="Take this comment out of the removal list"><X size={13} /> Keep</button>
                 </li>
               ))}
             </ul>
 
             {kept.length > 0 && (
-              <details className="border-t border-ink-600/60 px-5 py-2 text-xs text-mist-400">
+              <details className="border-t border-white/[0.06] px-5 py-2 text-xs text-mist-400">
                 <summary className="cursor-pointer py-1">{kept.length} kept (will not be removed)</summary>
                 <ul className="mt-1 max-h-32 space-y-1 overflow-y-auto">
-                  {kept.map((c) => <li key={c.id} className="flex items-center gap-2"><span className="flex-1 truncate">{c.text}</span><button onClick={() => undoKeep(c)} className="inline-flex items-center gap-1 text-accent-lavender hover:underline"><Undo2 size={12} /> Add back</button></li>)}
+                  {kept.map((c) => <li key={c.id} className="flex items-center gap-2"><span className="flex-1 truncate">{c.text}</span><button onClick={() => undoKeep(c)} className="inline-flex items-center gap-1 link"><Undo2 size={12} /> Add back</button></li>)}
                 </ul>
               </details>
             )}
           </>
         )}
 
-        <footer className="border-t border-ink-600/60 px-5 py-4">
+        <footer className="border-t border-white/[0.06] px-5 py-4">
           {phase === 'running' && (
-            <div className="mb-3"><div className="h-1.5 rounded-full bg-ink-600"><div className="h-1.5 rounded-full bg-gradient-to-r from-accent-lavender to-accent-cyan transition-all" style={{ width: `${(100 * progress) / Math.max(1, items.length)}%` }} /></div><p className="mt-1 text-xs text-mist-400">Removing {progress} / {items.length}…</p></div>
+            <div className="mb-3"><div className="h-1.5 rounded-full bg-white/[0.07]"><div className="h-1.5 rounded-full bg-gradient-to-r from-accent-cyan via-accent-lavender to-accent-pink transition-all" style={{ width: `${(100 * progress) / Math.max(1, items.length)}%` }} /></div><p className="mt-1 text-xs text-mist-400">Removing {progress} / {items.length}…</p></div>
           )}
           {phase === 'done' ? (
             <button className="btn-primary w-full" onClick={onClose}>Done</button>

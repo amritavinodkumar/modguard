@@ -7,33 +7,37 @@ export const HARMFUL = ['harassment', 'hate_speech', 'threat', 'sexual', 'profan
 export const ALL_CATEGORIES = Object.keys(CATEGORY_LABEL)
 export const SEVERITIES = ['none', 'low', 'medium', 'high', 'critical']
 
-// Status-style colors (reserved for severity / risk); always paired with a text label.
-export const SEVERITY_STYLE = {
-  none: 'bg-ink-700 text-mist-300 ring-ink-500',
-  low: 'bg-[#1c2b45] text-[#8fb4f0] ring-[#2c4470]',
-  medium: 'bg-[#3a2e14] text-[#e8b851] ring-[#5c4719]',
-  high: 'bg-[#40201f] text-[#f08a7e] ring-[#6a2f2c]',
-  critical: 'bg-[#4a1621] text-[#ff8fa3] ring-[#7a2236]',
-}
+// Status-style chips (reserved for severity / risk); always paired with a text label.
+const NEUTRAL = 'bg-white/[0.04] text-mist-300 ring-white/10'
+const CYAN = 'bg-accent-cyan/10 text-[#a5f3fc] ring-accent-cyan/30'
+const LAV = 'bg-accent-lavender/10 text-[#ddd6fe] ring-accent-lavender/30'
+const AMBER = 'bg-warn/10 text-warn ring-warn/30'
+const ORANGE = 'bg-[#fdba74]/10 text-[#fdba74] ring-[#fdba74]/30'
+const ROSE = 'bg-bad/10 text-bad ring-bad/30'
+const CRIT = 'bg-[#f43f5e]/20 text-[#ffc2cd] ring-[#f43f5e]/50'
+export const SEVERITY_STYLE = { none: NEUTRAL, low: CYAN, medium: AMBER, high: ROSE, critical: CRIT }
 export const SENTIMENT_STYLE = {
-  positive: 'bg-[#0f3331] text-[#4fd1b5] ring-[#1a5350]',
-  neutral: 'bg-ink-700 text-mist-300 ring-ink-500',
-  negative: 'bg-[#3b1e26] text-[#f0899a] ring-[#5e2a37]',
+  positive: 'bg-good/10 text-good ring-good/30',
+  neutral: NEUTRAL,
+  negative: 'bg-accent-pink/10 text-[#fbcfe8] ring-accent-pink/30',
 }
 export const CATEGORY_STYLE = (c) =>
-  ['threat', 'hate_speech'].includes(c) ? 'bg-[#4a1621] text-[#ff8fa3] ring-[#7a2236]'
-  : ['harassment', 'sexual', 'blocked_term'].includes(c) ? 'bg-[#40201f] text-[#f08a7e] ring-[#6a2f2c]'
-  : c === 'spam' ? 'bg-[#3a2e14] text-[#e8b851] ring-[#5c4719]'
-  : c === 'profanity' ? 'bg-[#3a2a1a] text-[#e3a06a] ring-[#5c3f22]'
-  : c === 'criticism' ? 'bg-[#1c2b45] text-[#8fb4f0] ring-[#2c4470]'
-  : ['sarcasm', 'joke'].includes(c) ? 'bg-[#2a2448] text-[#b3a8f5] ring-[#40386b]'
-  : 'bg-ink-700 text-mist-300 ring-ink-500'
+  ['threat', 'hate_speech'].includes(c) ? CRIT
+  : ['harassment', 'sexual', 'blocked_term'].includes(c) ? ROSE
+  : c === 'spam' ? AMBER
+  : c === 'profanity' ? ORANGE
+  : c === 'criticism' ? CYAN
+  : ['sarcasm', 'joke'].includes(c) ? LAV
+  : NEUTRAL
 
 export const ACTION_LABEL = { approve: 'Approve', review: 'Review', hide: 'Hide', reject: 'Reject', hold: 'Hold for review', delete: 'Delete', unhide: 'Unhide', restore: 'Restore' }
 
-// Chart palette — validated (dark surface #111a2e) with the dataviz palette validator.
-export const SERIES = ['#338ced', '#e76624', '#00a888', '#d28e05', '#9887ef']
-export const SENTIMENT_COLORS = { positive: '#00a888', neutral: '#6b7894', negative: '#eb6263' }
+// Chart palette: cyan, lavender, pink, amber. Validated on a #0f0f14 surface with the dataviz palette
+// validator (lightness band, chroma, colour-blind separation, contrast: all pass).
+export const SERIES = ['#0f9fb4', '#8a73ec', '#d9579a', '#c98a1c']
+export const SENTIMENT_COLORS = { positive: '#0f9fb4', neutral: '#62626f', negative: '#8a73ec' }
+// Fixed meaning everywhere: harmful = pink, spam = amber, criticism = cyan
+export const RISK_COLORS = { harmful: '#d9579a', spam: '#c98a1c', criticism: '#0f9fb4', negative: '#8a73ec', positive: '#0f9fb4' }
 
 export const fmtDate = (s) => (s ? new Date(s.endsWith('Z') || s.includes('+') ? s : s + 'Z').toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 export const fmtShortDate = (s) => (s ? new Date(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '')
@@ -45,4 +49,16 @@ export const handle = (name) => '@' + String(name || 'unknown').replace(/^@+/, '
 
 // What "remove" does for each source (mirrors backend resolve_remove)
 export const removeLabel = (source) =>
-  source === 'youtube' ? 'Reject on YouTube' : source === 'instagram' ? 'Delete on Instagram' : 'Delete in MODGUARD'
+  source === 'youtube' ? 'Reject on YouTube' : source === 'instagram' ? 'Delete on Instagram' : 'Mark removed in MODGUARD'
+
+export const ENGINE_LABEL = (e) => (e === 'demo' ? 'built-in rules (Gemini unavailable)' : e === 'gemini' ? 'Gemini AI' : e === 'n8n' ? 'n8n workflow' : e || '—')
+
+export function timeAgo(d) {
+  if (!d) return 'never'
+  const s = Math.max(0, Math.round((Date.now() - new Date(d).getTime()) / 1000))
+  if (s < 10) return 'just now'
+  if (s < 60) return `${s}s ago`
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`
+  return `${Math.floor(s / 86400)}d ago`
+}

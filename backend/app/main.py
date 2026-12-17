@@ -8,12 +8,14 @@ from fastapi.responses import JSONResponse
 from .config import get_settings
 from .database import Base, engine
 from . import models  # noqa: F401  (register tables)
-from .routers import accounts, auth, comments, datasets, insights, oauth
+from .routers import accounts, auth, comments, insights, oauth
 from .services.analyzer import engine_status
+from .services.cleanup import purge_offline_data
 
 logging.basicConfig(level=logging.INFO)
 settings = get_settings()
 Base.metadata.create_all(bind=engine)
+purge_offline_data()
 
 app = FastAPI(title="MODGUARD API", version="0.1.0",
               description="AI-powered social media community protection and intelligence platform")
@@ -39,7 +41,7 @@ async def validation_handler(_: Request, exc: RequestValidationError):
     return JSONResponse(status_code=422, content={"detail": "; ".join(errs), "errors": errs})
 
 
-for r in (auth.router, oauth.router, accounts.router, comments.router, insights.router, datasets.router):
+for r in (auth.router, oauth.router, accounts.router, comments.router, insights.router):
     app.include_router(r)
 
 

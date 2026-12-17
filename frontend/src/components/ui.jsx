@@ -1,29 +1,34 @@
 import { useEffect } from 'react'
 import { Loader2, X, Inbox } from 'lucide-react'
 import { CATEGORY_LABEL, CATEGORY_STYLE, SENTIMENT_STYLE, SEVERITY_STYLE, titleCase } from '../lib/format'
+import { useCountUp } from '../hooks/useCountUp'
 
 export const Spinner = ({ size = 16, className = '' }) => <Loader2 size={size} className={`animate-spin ${className}`} />
 
-export function PageHeader({ title, subtitle, actions }) {
+export function PageHeader({ eyebrow, title, subtitle, actions }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
         <h1 className="h-page">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-mist-400">{subtitle}</p>}
+        {subtitle && <p className="mt-1.5 max-w-2xl text-sm text-mist-400">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   )
 }
 
-export function Card({ title, subtitle, action, children, className = '', bodyClass = 'p-5' }) {
+export function Card({ title, subtitle, action, children, className = '', bodyClass = 'p-5', icon: Icon }) {
   return (
     <section className={`card ${className}`}>
       {(title || action) && (
-        <header className="flex items-start justify-between gap-3 border-b border-ink-600/60 px-5 py-3.5">
-          <div>
-            <h2 className="text-sm font-semibold text-mist-100">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-xs text-mist-400">{subtitle}</p>}
+        <header className="flex items-start justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
+          <div className="flex min-w-0 items-start gap-3">
+            {Icon && <span className="mt-0.5 rounded-lg bg-white/[0.05] p-1.5 text-accent-lavender ring-1 ring-inset ring-white/10"><Icon size={14} /></span>}
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-mist-100">{title}</h2>
+              {subtitle && <p className="mt-0.5 text-xs text-mist-400">{subtitle}</p>}
+            </div>
           </div>
           {action}
         </header>
@@ -33,16 +38,33 @@ export function Card({ title, subtitle, action, children, className = '', bodyCl
   )
 }
 
-export function Stat({ label, value, hint, icon: Icon, tone = 'blue' }) {
-  const tones = { blue: 'text-accent-lavender bg-accent-lavender/10', violet: 'text-accent-violet bg-accent-violet/10', cyan: 'text-accent-cyan bg-accent-cyan/10', red: 'text-[#f08a7e] bg-[#f08a7e]/10', amber: 'text-[#e8b851] bg-[#e8b851]/10' }
+const TONES = {
+  lavender: ['text-accent-lavender', 'from-accent-lavender/50'],
+  cyan: ['text-accent-cyan', 'from-accent-cyan/50'],
+  pink: ['text-accent-pink', 'from-accent-pink/50'],
+  amber: ['text-warn', 'from-warn/40'],
+  red: ['text-bad', 'from-bad/50'],
+}
+TONES.violet = TONES.pink
+TONES.blue = TONES.lavender
+
+export function CountUp({ value }) {
+  const v = useCountUp(value)
+  return <>{v.toLocaleString()}</>
+}
+
+export function Stat({ label, value, hint, icon: Icon, tone = 'lavender' }) {
+  const [text, glow] = TONES[tone] || TONES.lavender
   return (
-    <div className="card card-lift p-4">
-      <div className="flex items-center justify-between">
+    <div className="card card-lift group overflow-hidden p-5">
+      <span className={`pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-gradient-to-br ${glow} to-transparent opacity-40 blur-2xl transition-opacity duration-500 group-hover:opacity-80`} />
+      <div className="relative flex items-center justify-between">
         <p className="text-xs font-medium text-mist-400">{label}</p>
-        {Icon && <span className={`rounded-lg p-1.5 shadow-soft ring-1 ring-inset ring-white/[0.06] ${tones[tone]}`}><Icon size={15} /></span>}
+        {Icon && <span className={`rounded-xl bg-white/[0.05] p-2 ring-1 ring-inset ring-white/10 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6 ${text}`}><Icon size={15} /></span>}
       </div>
-      <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-mist-100 [text-shadow:0_1px_0_rgba(0,0,0,0.5)]">{value}</p>
-      {hint && <p className="mt-1 text-xs text-mist-500">{hint}</p>}
+      <p className="relative mt-3 text-3xl font-semibold tabular-nums tracking-tight text-mist-100">{typeof value === 'number' ? <CountUp value={value} /> : value}</p>
+      {hint && <p className="relative mt-1 text-xs text-mist-500">{hint}</p>}
+      <span className={`absolute inset-x-5 bottom-0 h-px bg-gradient-to-r ${glow} via-transparent to-transparent opacity-60`} />
     </div>
   )
 }
@@ -51,24 +73,27 @@ export const SeverityBadge = ({ value }) => value ? <span className={`chip ${SEV
 export const SentimentBadge = ({ value }) => value ? <span className={`chip ${SENTIMENT_STYLE[value]}`}>{titleCase(value)}</span> : null
 export const CategoryBadge = ({ value }) => value ? <span className={`chip ${CATEGORY_STYLE(value)}`}>{CATEGORY_LABEL[value] || titleCase(value)}</span> : null
 
-export function PlatformBadge({ platform, source }) {
-  const label = { instagram: 'Instagram', youtube: 'YouTube', other: 'Other' }[platform] || platform
-  const color = platform === 'instagram' ? 'bg-[#2a2142] text-[#c3a6f5] ring-[#41335f]' : platform === 'youtube' ? 'bg-[#3b1e22] text-[#f29a9a] ring-[#5c2b30]' : 'bg-ink-700 text-mist-300 ring-ink-500'
-  return (
-    <span className="inline-flex items-center gap-1">
-      <span className={`chip ${color}`}>{label}</span>
-      {source && ['sample', 'dataset'].includes(source) && <span className="chip bg-ink-700 text-mist-400 ring-ink-500">{source === 'sample' ? 'Sample data' : 'Dataset'}</span>}
-    </span>
-  )
+export function PlatformBadge({ platform }) {
+  const label = { instagram: 'Instagram', youtube: 'YouTube' }[platform] || titleCase(platform)
+  const color = platform === 'instagram' ? 'bg-accent-pink/10 text-[#fbcfe8] ring-accent-pink/30'
+    : platform === 'youtube' ? 'bg-[#fb7185]/10 text-[#fecdd3] ring-[#fb7185]/30' : 'bg-white/[0.04] text-mist-300 ring-white/10'
+  return <span className={`chip ${color}`}>{label}</span>
+}
+
+export function LiveDot({ state = 'on', className = '' }) {
+  return <span className={`live-dot ${state === 'on' ? '' : state} ${className}`} aria-hidden="true" />
 }
 
 export function Empty({ icon: Icon = Inbox, title, children, action }) {
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-      <span className="mb-3 rounded-xl bg-ink-700 p-3 text-mist-400"><Icon size={22} /></span>
-      <p className="text-sm font-medium text-mist-100">{title}</p>
-      {children && <p className="mt-1 max-w-md text-sm text-mist-400">{children}</p>}
-      {action && <div className="mt-4">{action}</div>}
+    <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+      <span className="relative mb-4">
+        <span className="absolute inset-0 rounded-2xl bg-gradient-to-br from-accent-cyan/40 via-accent-lavender/40 to-accent-pink/40 blur-xl" />
+        <span className="relative flex rounded-2xl border border-white/10 bg-ink-800/80 p-3.5 text-accent-lavender"><Icon size={22} /></span>
+      </span>
+      <p className="text-sm font-semibold text-mist-100">{title}</p>
+      {children && <p className="mt-1.5 max-w-md text-sm text-mist-400">{children}</p>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   )
 }
@@ -82,14 +107,14 @@ export function Modal({ open, onClose, title, children, footer, width = 'max-w-l
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={onClose} role="dialog" aria-modal="true">
-      <div className={`fade-in card w-full ${width}`} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-ink-600/60 px-5 py-3.5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={onClose} role="dialog" aria-modal="true">
+      <div className={`fade-in card w-full bg-ink-800/95 ${width}`} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4">
           <h3 className="text-sm font-semibold">{title}</h3>
-          <button onClick={onClose} className="text-mist-400 hover:text-mist-100" aria-label="Close"><X size={18} /></button>
+          <button onClick={onClose} className="rounded-full p-1 text-mist-400 transition hover:rotate-90 hover:bg-white/10 hover:text-mist-100" aria-label="Close"><X size={18} /></button>
         </div>
         <div className="px-5 py-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-ink-600/60 px-5 py-3">{footer}</div>}
+        {footer && <div className="flex justify-end gap-2 border-t border-white/[0.06] px-5 py-3.5">{footer}</div>}
       </div>
     </div>
   )
@@ -97,7 +122,7 @@ export function Modal({ open, onClose, title, children, footer, width = 'max-w-l
 
 export function Select({ value, onChange, options, className = '', ...rest }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={`input w-auto py-1.5 pr-8 ${className}`} {...rest}>
+    <select value={value} onChange={(e) => onChange(e.target.value)} className={`input w-auto cursor-pointer rounded-full py-1.5 pr-8 ${className}`} {...rest}>
       {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
   )
@@ -105,14 +130,14 @@ export function Select({ value, onChange, options, className = '', ...rest }) {
 
 export function Toggle({ checked, onChange, label, description }) {
   return (
-    <label className="flex cursor-pointer items-start justify-between gap-4 py-2">
+    <label className="flex cursor-pointer items-start justify-between gap-4 py-2.5">
       <span>
         <span className="block text-sm font-medium text-mist-100">{label}</span>
         {description && <span className="mt-0.5 block text-xs text-mist-400">{description}</span>}
       </span>
       <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full shadow-[inset_0_1px_3px_rgba(0,0,0,0.45)] transition-colors ${checked ? 'bg-accent-lavender/80' : 'bg-ink-500'}`}>
-        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.5)] transition-transform ${checked ? 'translate-x-4' : 'translate-x-0.5'}`} />
+        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition-all duration-300 ${checked ? 'border-white/20 bg-gradient-to-r from-accent-cyan/55 via-accent-lavender/55 to-accent-pink/55 shadow-[0_0_16px_-4px_rgba(196,181,253,0.7)]' : 'border-white/10 bg-white/[0.06]'}`}>
+        <span className={`absolute top-0.5 h-[18px] w-[18px] rounded-full bg-white shadow-md transition-transform duration-300 ${checked ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
       </button>
     </label>
   )
@@ -123,35 +148,57 @@ export function ConfidenceBar({ value }) {
   const p = Math.round(value * 100)
   return (
     <span className="inline-flex items-center gap-2 text-xs tabular-nums text-mist-300" title="Model confidence">
-      <span className="h-1.5 w-14 overflow-hidden rounded-full bg-ink-600"><span className="block h-full rounded-full bg-gradient-to-r from-accent-lavender to-accent-cyan" style={{ width: `${p}%` }} /></span>
+      <span className="h-1.5 w-14 overflow-hidden rounded-full bg-white/[0.07]"><span className="block h-full rounded-full bg-gradient-to-r from-accent-cyan via-accent-lavender to-accent-pink transition-[width] duration-700" style={{ width: `${p}%` }} /></span>
       {p}%
     </span>
   )
 }
 
-export function Loading({ label = 'Loading…' }) {
-  return <div className="flex items-center justify-center gap-2 py-16 text-sm text-mist-400"><Spinner /> {label}</div>
+export function Loading({ label = 'Loading…', compact = false }) {
+  if (compact) {
+    return (
+      <div className="space-y-2.5 p-4" aria-busy="true" aria-label={label}>
+        {[0, 1, 2].map((i) => <div key={i} className="skeleton h-12" style={{ opacity: 1 - i * 0.25 }} />)}
+        <p className="flex items-center gap-2 pt-1 text-xs text-mist-500"><Spinner size={13} /> {label}</p>
+      </div>
+    )
+  }
+  return (
+    <div className="fade-in space-y-4" aria-busy="true" aria-label={label}>
+      <div className="skeleton h-8 w-64" />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-28" />)}</div>
+      <div className="grid gap-4 lg:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-56" />)}</div>
+      <p className="flex items-center gap-2 text-xs text-mist-500"><Spinner size={13} /> {label}</p>
+    </div>
+  )
 }
 
 export function ErrorNote({ children }) {
   if (!children) return null
-  return <div className="rounded-lg border border-[#6a2f2c] bg-[#40201f]/50 px-3 py-2 text-sm text-[#f5b1a8]" role="alert">{children}</div>
+  return <div className="rounded-xl border border-bad/30 bg-bad/[0.06] px-3.5 py-2.5 text-sm text-bad" role="alert">{children}</div>
 }
 
-export function HealthRing({ score, size = 120 }) {
-  const r = (size - 14) / 2, c = 2 * Math.PI * r, p = Math.max(0, Math.min(100, score || 0))
-  const color = p >= 70 ? '#00a888' : p >= 45 ? '#d28e05' : '#eb6263'
-  const label = p >= 70 ? 'Healthy' : p >= 45 ? 'Needs attention' : 'At risk'
+export function Notice({ icon: Icon, tone = 'neutral', children }) {
+  const t = { neutral: 'border-white/[0.07] bg-white/[0.03] text-mist-300', warn: 'border-warn/25 bg-warn/[0.06] text-warn', good: 'border-good/25 bg-good/[0.06] text-good' }[tone]
+  return <div className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${t}`}>{Icon && <Icon size={15} className="mt-px shrink-0" />}<div>{children}</div></div>
+}
+
+export function HealthRing({ score, size = 132 }) {
+  const r = (size - 16) / 2, c = 2 * Math.PI * r
+  const p = Math.max(0, Math.min(100, useCountUp(score || 0, 1200)))
+  const s = score || 0
+  const color = s >= 70 ? '#5eead4' : s >= 45 ? '#fcd34d' : '#fda4af'
+  const label = s >= 70 ? 'Healthy' : s >= 45 ? 'Needs attention' : 'At risk'
   return (
     <div className="flex flex-col items-center">
-      <svg width={size} height={size} role="img" aria-label={`Community health ${p} out of 100, ${label}`}>
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="#223050" strokeWidth="8" fill="none" />
-        <circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth="8" fill="none" strokeLinecap="round"
-          strokeDasharray={c} strokeDashoffset={c * (1 - p / 100)} transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ transition: 'stroke-dashoffset .6s ease' }} />
-        <text x="50%" y="48%" textAnchor="middle" dominantBaseline="middle" className="fill-mist-100" style={{ fontSize: size / 4, fontWeight: 600 }}>{p}</text>
-        <text x="50%" y="68%" textAnchor="middle" className="fill-mist-400" style={{ fontSize: 11 }}>/ 100</text>
+      <svg width={size} height={size} role="img" aria-label={`Community health ${s} out of 100, ${label}`} style={{ filter: `drop-shadow(0 0 14px ${color}40)` }}>
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(255,255,255,0.07)" strokeWidth="9" fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth="9" fill="none" strokeLinecap="round"
+          strokeDasharray={c} strokeDashoffset={c * (1 - p / 100)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+        <text x="50%" y="47%" textAnchor="middle" dominantBaseline="middle" className="fill-mist-100" style={{ fontSize: size / 3.6, fontWeight: 600 }}>{p}</text>
+        <text x="50%" y="67%" textAnchor="middle" className="fill-mist-500" style={{ fontSize: 11 }}>/ 100</text>
       </svg>
-      <span className="mt-1 text-xs font-medium text-mist-300">{label}</span>
+      <span className="mt-1.5 text-xs font-medium" style={{ color }}>{label}</span>
     </div>
   )
 }

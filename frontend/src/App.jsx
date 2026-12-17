@@ -13,13 +13,12 @@ import Health from './pages/Health'
 import Preferences from './pages/Preferences'
 import HistoryPage from './pages/History'
 import Accounts from './pages/Accounts'
-import Datasets from './pages/Datasets'
 import SettingsPage from './pages/Settings'
 
 function Protected({ children }) {
   const { user, loading } = useAuth()
   const loc = useLocation()
-  if (loading) return <div className="min-h-screen bg-ink-900"><Loading label="Restoring session…" /></div>
+  if (loading) return <div className="min-h-screen bg-ink-900 p-8"><Loading label="Restoring session…" /></div>
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />
   return children
 }
@@ -41,7 +40,6 @@ export default function App() {
         <Route path="/preferences" element={<Preferences />} />
         <Route path="/history" element={<HistoryPage />} />
         <Route path="/accounts" element={<Accounts />} />
-        <Route path="/datasets" element={<Datasets />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

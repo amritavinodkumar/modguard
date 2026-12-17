@@ -10,7 +10,6 @@ from ..security import get_current_user
 from ..services import analyzer
 from ..services.core import analyze_comments, capabilities, execute_action, get_prefs, mode_sources
 from ..services.platforms import PlatformError
-from ..services.seed import load_sample
 
 router = APIRouter(prefix="/api", tags=["comments"])
 
@@ -31,9 +30,7 @@ def comment_out(c: models.Comment) -> dict:
 
 def _q(user, scope: str | None):
     q = select(models.Comment).where(models.Comment.user_id == user.id).options(selectinload(models.Comment.post))
-    if scope != "all":
-        q = q.where(models.Comment.source.in_(mode_sources(user)))
-    return q
+    return q.where(models.Comment.source.in_(mode_sources(user)))
 
 
 @router.get("/comments")
@@ -73,8 +70,7 @@ def list_comments(
 @router.get("/posts")
 def list_posts(user=Depends(get_current_user), db: Session = Depends(get_db), scope: str | None = None):
     q = select(models.Post).where(models.Post.user_id == user.id)
-    if scope != "all":
-        q = q.where(models.Post.source.in_(mode_sources(user)))
+    q = q.where(models.Post.source.in_(mode_sources(user)))
     posts = db.scalars(q.order_by(models.Post.created_at.desc())).all()
     counts = dict(db.execute(select(models.Comment.post_id, func.count()).where(models.Comment.user_id == user.id)
                              .group_by(models.Comment.post_id)).all())
@@ -89,14 +85,8 @@ def list_posts(user=Depends(get_current_user), db: Session = Depends(get_db), sc
              "unanalyzed": pending.get(p.id, 0), "created_at": p.created_at.isoformat()} for p in posts]
 
 
-@router.post("/sample/load")
-def load_sample_comments(user=Depends(get_current_user), db: Session = Depends(get_db)):
-    return load_sample(db, user)
-
-
 class AnalyzeIn(BaseModel):
     post_id: int | None = None
-    dataset_id: int | None = None
     comment_ids: list[int] | None = None
     only_unanalyzed: bool = False
     limit: int = Field(1000, ge=1, le=5000)
@@ -109,20 +99,10 @@ def analyze(body: AnalyzeIn, user=Depends(get_current_user), db: Session = Depen
         q = q.where(models.Comment.id.in_(body.comment_ids))
     if body.post_id:
         q = q.where(models.Comment.post_id == body.post_id)
-    if body.dataset_id:
-        q = q.where(models.Comment.dataset_id == body.dataset_id)
     if body.only_unanalyzed:
         q = q.where(models.Comment.analyzed.is_(False))
     comments = db.scalars(q.limit(body.limit)).all()
-    res = analyze_comments(db, user, comments)
-    if body.dataset_id:
-        ds = db.get(models.Dataset, body.dataset_id)
-        if ds and ds.user_id == user.id:
-            ds.analyzed_rows = db.scalar(select(func.count()).where(models.Comment.dataset_id == ds.id,
-                                                                    models.Comment.analyzed.is_(True)))
-            ds.status = "analyzed"
-            db.commit()
-    return res
+    return analyze_comments(db, user, comments)
 
 
 class TextIn(BaseModel):

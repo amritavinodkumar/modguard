@@ -1,5 +1,5 @@
 """
-Unified comment-analysis pipeline used by BOTH dataset mode and live-account mode.
+Comment-analysis pipeline for comments fetched from connected accounts (and the quick text test).
 
 Engine order:  n8n webhook (if configured) -> Gemini API (if key configured) -> local rule-based fallback.
 Whatever engine answers, the creator's preferences are applied afterwards by `apply_policy`, so the

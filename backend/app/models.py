@@ -19,7 +19,7 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String(255))
     auth_provider: Mapped[str] = mapped_column(String(20), default="password")  # password | instagram | youtube | demo
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
-    active_mode: Mapped[str] = mapped_column(String(20), default="dataset")  # dataset | live
+    active_mode: Mapped[str] = mapped_column(String(20), default="live")  # legacy column; always "live" now
     reset_token_hash: Mapped[str | None] = mapped_column(String(128))
     reset_token_expires: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

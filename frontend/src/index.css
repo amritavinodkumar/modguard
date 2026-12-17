@@ -4,36 +4,80 @@
 
 @layer base {
   html { color-scheme: dark; }
-  body {
-    @apply bg-ink-900 text-mist-100 antialiased; font-feature-settings: 'cv11', 'ss01';
-    /* faint lavender/cyan light from the top, gives the surfaces something to sit under */
-    background-image: radial-gradient(1200px 500px at 70% -10%, rgba(184,176,255,0.07), transparent 60%),
-                      radial-gradient(900px 400px at 10% -5%, rgba(142,230,242,0.05), transparent 60%);
-    background-attachment: fixed;
-  }
-  ::selection { background: rgba(184,176,255,0.35); }
-  * { scrollbar-width: thin; scrollbar-color: #223050 transparent; }
+  body { @apply bg-ink-900 text-mist-100 antialiased; font-feature-settings: 'cv11', 'ss01'; }
+  ::selection { background: rgba(196,181,253,0.45); }
+  * { scrollbar-width: thin; scrollbar-color: #30303b transparent; }
+  :focus-visible { outline: none; }
 }
 
 @layer components {
-  .card { @apply min-w-0 rounded-xl border border-white/[0.06] shadow-card; background: linear-gradient(180deg, #141e35 0%, #111a2e 55%, #0f182b 100%); }
-  .card-lift { @apply transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-card-hover; }
+  /* ---------- surfaces: dark glass with a cursor-following spotlight (--mx/--my set in Layout) ---------- */
+  .card {
+    @apply relative min-w-0 rounded-2xl border border-white/[0.07] shadow-card backdrop-blur-xl transition-[border-color,box-shadow,transform] duration-300;
+    background:
+      radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), rgba(196,181,253,0.10), rgba(103,232,249,0.04) 35%, transparent 60%),
+      linear-gradient(180deg, rgba(24,24,31,0.72), rgba(14,14,19,0.72));
+  }
+  .card:hover { border-color: rgba(196,181,253,0.16); }
+  .card-lift { @apply hover:-translate-y-1 hover:shadow-glow; }
   .card-pad { @apply p-5; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-all duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-lavender/60; }
-  /* translucent lavender -> light cyan, raised with a top sheen; presses down on click */
-  .btn-primary { @apply btn font-semibold text-ink-950 shadow-raised hover:brightness-110 active:shadow-pressed;
-    background: linear-gradient(180deg, rgba(205,196,255,0.95) 0%, rgba(184,176,255,0.88) 50%, rgba(142,230,242,0.80) 140%); }
-  .btn-secondary { @apply btn border border-white/[0.08] bg-ink-700/80 text-mist-100 shadow-soft hover:bg-ink-600/80 active:shadow-pressed; }
-  .btn-ghost { @apply btn text-mist-300 hover:bg-ink-700 hover:text-mist-100; }
-  .btn-danger { @apply btn bg-[#c2414a] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_6px_16px_-6px_rgba(194,65,74,0.6)] hover:bg-[#a9363f] active:shadow-pressed; }
-  .input { @apply w-full rounded-lg border border-ink-500 bg-ink-850 shadow-[inset_0_2px_4px_rgba(0,0,0,0.35)] px-3 py-2 text-sm text-mist-100 placeholder:text-mist-500 transition-colors focus:border-accent-lavender/70 focus:outline-none focus:ring-2 focus:ring-accent-lavender/20; }
+  .panel { @apply rounded-xl border border-white/[0.06] bg-white/[0.025]; }
+
+  /* ---------- buttons: pills ---------- */
+  .btn { @apply relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-all duration-200 ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 focus-visible:ring-2 focus-visible:ring-accent-lavender/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900; }
+  /* cyan -> lavender -> pink at ~55% opacity; the gradient drifts on hover */
+  .btn-primary {
+    @apply btn border border-white/20 font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_24px_-10px_rgba(196,181,253,0.7)] hover:-translate-y-0.5 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_12px_32px_-10px_rgba(249,168,212,0.65)];
+    background-image: linear-gradient(110deg, rgba(103,232,249,0.55), rgba(196,181,253,0.55) 35%, rgba(249,168,212,0.55) 65%, rgba(103,232,249,0.55));
+    background-size: 200% 100%; text-shadow: 0 1px 2px rgba(0,0,0,0.35);
+  }
+  .btn-primary:hover { animation: sheen 3s linear infinite; }
+  .btn-secondary { @apply btn border border-white/10 bg-white/[0.05] text-mist-100 backdrop-blur hover:-translate-y-0.5 hover:border-accent-lavender/40 hover:bg-accent-lavender/[0.08]; }
+  .btn-ghost { @apply btn text-mist-300 hover:bg-white/[0.06] hover:text-mist-100; }
+  .btn-danger { @apply btn border border-[#fda4af]/40 bg-[#f43f5e]/50 font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_8px_24px_-10px_rgba(244,63,94,0.7)] hover:-translate-y-0.5 hover:bg-[#f43f5e]/60; }
+  .btn-sm { @apply px-3 py-1.5 text-xs; }
+
+  /* ---------- form controls ---------- */
+  .input { @apply w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2 text-sm text-mist-100 transition-all placeholder:text-mist-500 hover:border-white/20 focus:border-accent-lavender/60 focus:bg-black/60 focus:outline-none focus:ring-4 focus:ring-accent-lavender/15; }
   .label { @apply mb-1.5 block text-xs font-medium text-mist-300; }
-  .h-page { @apply text-xl font-semibold tracking-tight text-mist-100; }
+
+  /* ---------- type ---------- */
+  .h-page { @apply text-2xl font-semibold tracking-tight text-mist-100; }
+  .text-gradient { @apply bg-clip-text text-transparent; background-image: linear-gradient(100deg, #67e8f9, #c4b5fd 45%, #f9a8d4); }
   .muted { @apply text-mist-400; }
-  .chip { @apply inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset; }
-  .table-head { @apply px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-mist-400; }
+  .link { @apply font-medium text-accent-lavender transition-colors hover:text-accent-pink; }
+  .eyebrow { @apply text-[10px] font-semibold uppercase tracking-[0.16em] text-mist-500; }
+
+  /* ---------- chips & tables ---------- */
+  .chip { @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset; }
+  .table-head { @apply px-4 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-500; }
   .table-cell { @apply px-4 py-3 align-top text-sm; }
+  .row-hover { @apply transition-colors hover:bg-white/[0.03]; }
+
+  /* ---------- tabs (segmented pill) ---------- */
+  .tabs { @apply inline-flex flex-wrap gap-1 rounded-full border border-white/[0.07] bg-black/40 p-1; }
+  .tab { @apply inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium text-mist-400 transition-all hover:text-mist-100; }
+  .tab-active { @apply bg-gradient-to-r from-accent-cyan/25 via-accent-lavender/25 to-accent-pink/25 text-mist-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] ring-1 ring-inset ring-white/10; }
+
+  /* ---------- loading skeleton ---------- */
+  .skeleton { @apply animate-shimmer rounded-xl; background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%); background-size: 200% 100%; }
 }
 
-.fade-in { animation: fadeIn .18s ease-out; }
-@keyframes fadeIn { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
+/* page entrance: children rise in one after another */
+.fade-in { animation: rise .35s cubic-bezier(.2,.7,.2,1) both; }
+.stagger > * { animation: rise .5s cubic-bezier(.2,.7,.2,1) both; }
+.stagger > *:nth-child(2) { animation-delay: .05s } .stagger > *:nth-child(3) { animation-delay: .1s }
+.stagger > *:nth-child(4) { animation-delay: .15s } .stagger > *:nth-child(5) { animation-delay: .2s }
+.stagger > *:nth-child(6) { animation-delay: .25s } .stagger > *:nth-child(n+7) { animation-delay: .3s }
+
+/* live indicator */
+.live-dot { position: relative; display: inline-flex; height: 8px; width: 8px; border-radius: 9999px; background: #5eead4; }
+.live-dot::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: ping 1.8s cubic-bezier(0,0,.2,1) infinite; }
+.live-dot.off { background: #62626f; } .live-dot.off::after { animation: none; }
+.live-dot.busy { background: #c4b5fd; }
+@keyframes ping { 75%, 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes sheen { from { background-position: 0% 50% } to { background-position: 200% 50% } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

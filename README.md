@@ -32,9 +32,8 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. You can:
-* **Create an account** with email and password, or
-* click **Try demo**. This opens a separate demo account preloaded with *synthetic* sample comments.
+Open http://localhost:5173, create an account (or sign in with YouTube / Instagram) and connect your channel on **Connected Accounts**.
+MODGUARD works only on real comments from your connected accounts; there is no demo account or sample data.
 
 Generate a `SECRET_KEY`:
 ```bash
@@ -53,11 +52,9 @@ cd backend && .venv/bin/python -m pytest -q
 | Feature | Without credentials |
 |---|---|
 | Email/password auth, forgot/reset password | ✅ (in development the reset link is shown on screen because no email service is configured) |
-| Demo account + synthetic sample comments | ✅ |
-| Dataset upload (CSV/JSON/JSONL), column mapping, import, dedupe | ✅ |
-| Comment analysis | ✅ with the built-in **demo rule-based analyzer** |
-| Moderation Centre, History, Intelligence, Health, Preferences | ✅ (actions on demo and dataset comments change status **inside MODGUARD only**) |
-| Instagram / YouTube login, live fetching and moderation | ⚙️ Code is in place. It needs developer credentials (below) and has **not been tested against the real APIs yet** |
+| Quick text test (paste comments, see how they are classified) | ✅ with the built-in **rule-based analyzer** |
+| YouTube login, comment fetching, live auto-sync and moderation | ⚙️ Needs Google credentials (below). Tested with a real channel |
+| Instagram login, fetching and moderation | ⚙️ Needs Meta credentials (below). **Not yet tested with real credentials** |
 | Gemini analysis | ⚙️ Needs `GEMINI_API_KEY` |
 | n8n workflow | ⚙️ Needs n8n running and `N8N_WEBHOOK_URL` set |
 
@@ -68,9 +65,9 @@ cd backend && .venv/bin/python -m pytest -q
 ```
 React (Vite, Tailwind, Recharts) ──/api──► FastAPI
                                              ├── Auth (bcrypt + JWT), validation, per-user data isolation
-                                             ├── Ingestion: sample data │ CSV/JSON datasets │ Instagram API │ YouTube Data API v3
+                                             ├── Ingestion: Instagram API │ YouTube Data API v3 (manual fetch + auto-sync every 5 min)
                                              ├── SQLite (SQLAlchemy 2, PostgreSQL-compatible schema)
-                                             ├── Analysis pipeline:  n8n webhook → Gemini API → demo analyzer (automatic fallback)
+                                             ├── Analysis pipeline:  n8n webhook → Gemini API → rule-based analyzer (automatic fallback)
                                              │      └── creator-preference policy layer (applied to every engine's output)
                                              ├── Intelligence (pattern analysis) & analytics
                                              └── Moderation executor → official platform APIs (after creator confirmation)
@@ -80,26 +77,26 @@ React (Vite, Tailwind, Recharts) ──/api──► FastAPI
 backend/
   app/main.py              FastAPI app, CORS, security headers
   app/config.py            env-based settings
-  app/models.py            users, connected_accounts, posts, comments, preferences, datasets, moderation_actions…
+  app/models.py            users, connected_accounts, posts, comments, preferences, moderation_actions…
   app/security.py          bcrypt, JWT, Fernet encryption of OAuth tokens
-  app/routers/             auth, oauth, accounts, comments (+moderation), insights, datasets
-  app/services/analyzer.py unified pipeline (n8n / Gemini / demo) + preference policy
-  app/services/heuristic.py transparent rule-based demo analyzer (EN / Tamil / Tanglish lexicons)
+  app/routers/             auth, oauth, accounts (+ /sync), comments (+moderation), insights
+  app/services/analyzer.py analysis pipeline (n8n / Gemini / rules) + preference policy
+  app/services/heuristic.py transparent rule-based fallback analyzer (EN / Tamil / Tanglish lexicons)
   app/services/patterns.py repeated-harassment / coordination / suspicious-behaviour analysis
   app/services/platforms.py Instagram + YouTube official API clients
-  app/services/ingest.py   CSV/JSON parsing, column auto-mapping, dedupe
+  app/services/ingest.py   comment storage + de-duplication
+  app/services/cleanup.py  removes old demo/sample/dataset rows on startup
   tests/                   pytest suite
-frontend/src/pages/        11 app pages + reset password + OAuth completion
+frontend/src/pages/        10 app pages + reset password + OAuth completion
 n8n/modguard_workflow.json importable n8n workflow
-sample_data/               the same synthetic comments as CSV and JSON, for testing dataset upload
 ```
 
-### Dataset mode vs Live Account mode
-The switch in the top bar sets which data every page shows:
-* **Dataset mode** shows `sample` and `dataset` sources.
-* **Live mode** shows comments fetched from connected Instagram and YouTube accounts.
+### Live sync
+While MODGUARD is open, it calls `POST /api/accounts/sync` every 5 minutes (and when you click the sync button in the top bar).
+For each connected account it checks your 3 newest posts/videos plus the posts you already track (up to 6), stores new comments and analyses them.
+On YouTube one sync costs about 10 quota units, well inside the free 10,000 units/day.
 
-Both modes use the same analysis pipeline. Sample data is always labelled as synthetic.
+Demo mode, the sample comments and dataset upload were removed. On startup the backend deletes any leftover demo account, sample comments and uploaded-dataset rows.
 
 ### Analysis output (per comment)
 ```json
@@ -127,7 +124,7 @@ All secrets live in `backend/.env`. The frontend never receives API keys or OAut
 2. In `backend/.env`, set `GEMINI_API_KEY=...`. Optionally set `GEMINI_MODEL` (default `gemini-flash-latest`, which always points to the current Flash model).
 3. Restart the backend. **Settings → Integrations** should now show *Gemini API* as active.
 
-Comments are sent in batches of `ANALYSIS_BATCH_SIZE`, with a JSON response schema. If a request fails, that batch falls back to the demo analyzer, and the UI shows a warning.
+Comments are sent in batches of `ANALYSIS_BATCH_SIZE`, with a JSON response schema. If a request fails, that batch falls back to the rule-based analyzer, and the UI shows a warning.
 
 ---
 
@@ -145,7 +142,7 @@ Comments are sent in batches of `ANALYSIS_BATCH_SIZE`, with a JSON response sche
 
 The flow is: Webhook → Settings → Receive Comment Batch → Validate Input → Build Analysis Prompt → Gemini Analysis (sentiment, harassment, spam and context as ordered steps in one structured call) → Risk Assessment → Generate Moderation Recommendation → Return Structured JSON.
 
-The backend contract has been tested with a mock webhook. **The workflow itself has not yet been run inside a real n8n instance.** If n8n is unreachable, MODGUARD falls back to Gemini, then to the demo analyzer.
+The backend contract has been tested with a mock webhook. **The workflow itself has not yet been run inside a real n8n instance.** If n8n is unreachable, MODGUARD falls back to Gemini, then to the rule-based analyzer.
 
 ---
 
@@ -206,22 +203,15 @@ Supported accounts: **Instagram Professional accounts (Business or Creator)** on
 * OAuth uses a `state` parameter, a 15-minute state expiry and PKCE (Google). Login hand-off uses a one-time code, so no JWT ever appears in a URL.
 * Platform tokens are encrypted with Fernet and never serialised to clients. Platform passwords are never collected.
 * All data queries are scoped to the authenticated user. Tests check that other users cannot see or moderate your comments.
-* Uploads are checked for:
-  * file extension and a 10 MB size limit
-  * binary content
-  * UTF-8 encoding
-  * JSON/CSV structure
-  
-  Stored filenames are randomised.
 * CORS is restricted to `CORS_ORIGINS`, and basic security headers are set.
 * Moderation requests are rejected unless `confirm=true`, and the UI always shows a confirmation dialog first.
 
 ---
 
 ## Limitations and honesty notes
-* **The demo analyzer is rule-based.** It is transparent (it lists its signals) and handles the required examples, but **its accuracy has not been measured** on a labelled dataset. Once your team's labelled dataset is available, import it and compare `dataset_label` with `category`.
+* **The fallback analyzer is rule-based.** It is transparent (it lists its signals) and handles the required examples, but **its accuracy has not been measured** on a labelled dataset. Use Gemini for real moderation.
 * **Tamil and Tanglish support** is a small hand-built lexicon plus Gemini's multilingual ability. It has not been evaluated for accuracy.
 * **Instagram and YouTube OAuth, fetching and moderation** are implemented against the official API documentation but **untested with real credentials**. Expect small fixes during first real use, such as API version or field changes.
 * **Pattern detection** uses heuristics: near-duplicate text, time windows and repeat counts. It reports *evidence levels*, never intent.
 * There is no email service, so the password-reset link is only shown on screen in development mode.
-* Dataset analysis runs as an in-process background task. For very large datasets, use a job queue such as Celery or RQ.
+* Live sync runs while the app is open in a browser tab; there is no background worker syncing when nobody is signed in.

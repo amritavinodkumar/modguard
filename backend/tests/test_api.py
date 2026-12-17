@@ -38,53 +38,110 @@ def test_oauth_not_configured():
     assert c.get("/api/oauth/youtube/start").status_code == 503
 
 
-def test_sample_analysis_moderation_and_isolation():
-    h = register("mod@example.com")
-    r = c.post("/api/sample/load", headers=h).json()
-    assert r["imported"] == 60 and r["analyzed"] == 60
-    assert c.post("/api/sample/load", headers=h).json()["imported"] == 0  # de-duplicated
+COMMENTS = [
+    ("Great video, loved the editing!", "fan1"), ("You are an idiot and nobody likes you", "troll"),
+    ("Check my profile for free followers www.spam.io", "bot"), ("Your editing needs improvement.", "critic"),
+    ("you are an idiot lol", "troll"), ("Free followers here www.spam.io", "bot2"),
+]
+
+
+class FakeYouTube:
+    """Stands in for Google's API: records calls instead of making them."""
+    def __init__(self):
+        self.calls = []
+
+    def channel(self, tok):
+        return {"uploads": "UU1", "title": "Test channel"}
+
+    def videos(self, tok, playlist, page=None):
+        return {"items": [{"id": "vid1", "title": "Video one", "url": "https://youtu.be/vid1"}], "next": None}
+
+    def comments(self, tok, vid, max_items=100, moderation_status="published"):
+        return [{"external_id": f"c{i}", "text": t, "author_id": a, "author_name": a, "published_at": "2026-01-01T10:00:00Z"}
+                for i, (t, a) in enumerate(COMMENTS)]
+
+    def set_moderation_status(self, tok, cid, status):
+        self.calls.append((cid, status))
+
+
+def connect_youtube(email, monkeypatch):
+    """Registers a user with a connected (fake) YouTube channel and syncs its comments."""
+    from datetime import datetime, timedelta
+
+    from app import models
+    from app.database import SessionLocal
+    from app.routers import accounts
+    from app.security import encrypt
+    from app.services import core
+
+    fake = FakeYouTube()
+    monkeypatch.setattr(accounts, "youtube", fake)
+    monkeypatch.setattr(core, "youtube", fake)
+    h = register(email)
+    uid = c.get("/api/auth/me", headers=h).json()["id"]
+    with SessionLocal() as db:
+        db.add(models.ConnectedAccount(user_id=uid, platform="youtube", external_id="UC1", username="test",
+                                       access_token_enc=encrypt("tok"),
+                                       token_expires_at=datetime.utcnow() + timedelta(hours=1)))
+        db.commit()
+    return h, fake
+
+
+def test_sync_analysis_moderation_and_isolation(monkeypatch):
+    h, fake = connect_youtube("mod@example.com", monkeypatch)
+    r = c.post("/api/accounts/sync", headers=h).json()
+    assert r["new"] == 6 and r["analyzed"] == 6 and r["accounts"][0]["error"] is None
+    assert c.post("/api/accounts/sync", headers=h).json()["new"] == 0  # de-duplicated
     q = c.get("/api/comments?queue=true", headers=h).json()
     assert q["total"] > 0
     first = q["items"][0]
     assert {"sentiment", "category", "severity", "confidence", "explanation", "recommended_action", "requires_human_review"} <= first.keys()
-    assert c.post("/api/moderation/actions", headers=h, json={"comment_ids": [first["id"]], "action": "hide"}).status_code == 400  # needs confirm
-    r = c.post("/api/moderation/actions", headers=h, json={"comment_ids": [first["id"]], "action": "hide", "confirm": True}).json()
-    assert r["succeeded"][0]["execution"] == "local_only"
+    assert c.post("/api/moderation/actions", headers=h, json={"comment_ids": [first["id"]], "action": "hold"}).status_code == 400  # needs confirm
+    r = c.post("/api/moderation/actions", headers=h, json={"comment_ids": [first["id"]], "action": "hold", "confirm": True}).json()
+    assert r["succeeded"][0]["execution"] == "platform" and fake.calls[-1][1] == "heldForReview"
     assert c.get("/api/moderation/history", headers=h).json()["total"] == 1
-    assert c.get("/api/dashboard", headers=h).json()["totals"]["comments"] == 60
+    assert c.get("/api/dashboard", headers=h).json()["totals"]["comments"] == 6
     assert c.get("/api/intelligence", headers=h).json()["summary"]["repeat_authors"] >= 1
     # another user cannot see or moderate these comments
     h2 = register("other@example.com")
     assert c.get("/api/comments", headers=h2).json()["total"] == 0
     assert c.post("/api/moderation/actions", headers=h2, json={"comment_ids": [first["id"]], "action": "approve", "confirm": True}).status_code == 404
-    # live mode shows no sample data
-    c.put("/api/auth/mode", headers=h, json={"mode": "live"})
-    assert c.get("/api/comments", headers=h).json()["total"] == 0
 
 
-def test_dataset_upload_csv_and_json():
-    h = register("ds@example.com")
-    csv = "comment,video,user,time,label\nGreat video!,v1,u1,2026-01-01T10:00:00,clean\nYou are an idiot,v1,u2,2026-01-01T10:05:00,toxic\n,v1,u3,,\nGreat video!,v1,u1,2026-01-01T10:00:00,clean\n"
-    r = c.post("/api/datasets/upload", headers=h, files={"file": ("c.csv", csv.encode(), "text/csv")})
-    assert r.status_code == 200, r.text
-    d = r.json()
-    assert d["column_mapping"]["text"] == "comment" and d["column_mapping"]["post_id"] == "video"
-    r = c.post(f"/api/datasets/{d['id']}/import", headers=h, json={"mapping": d["column_mapping"], "analyze": True}).json()
-    assert r["imported_rows"] == 2 and r["duplicate_rows"] == 1 and r["skipped_rows"] == 1
-    ds = c.get("/api/datasets", headers=h).json()[0]
-    assert ds["status"] == "analyzed" and ds["analyzed_rows"] == 2
-    j = b'{"comments": [{"text": "nice", "post_id": "p"}, {"text": "spam www.x.io check my profile"}]}'
-    d2 = c.post("/api/datasets/upload", headers=h, files={"file": ("c.json", j, "application/json")}).json()
-    assert c.post(f"/api/datasets/{d2['id']}/import", headers=h, json={"mapping": d2["column_mapping"]}).json()["imported_rows"] == 2
-    assert c.post("/api/datasets/upload", headers=h, files={"file": ("x.exe", b"MZ", "application/octet-stream")}).status_code == 415
-    assert c.post("/api/datasets/upload", headers=h, files={"file": ("bad.json", b"{oops", "application/json")}).status_code == 400
-
-
-def test_bulk_remove_maps_to_platform_action():
-    h = register("remove@example.com")
-    c.post("/api/sample/load", headers=h)
+def test_bulk_remove_maps_to_platform_action(monkeypatch):
+    h, fake = connect_youtube("remove@example.com", monkeypatch)
+    c.post("/api/accounts/sync", headers=h)
     ids = [x["id"] for x in c.get("/api/comments?category=spam&limit=5", headers=h).json()["items"]]
+    assert ids
     r = c.post("/api/moderation/actions", headers=h, json={"comment_ids": ids, "action": "remove", "confirm": True}).json()
-    assert len(r["succeeded"]) == len(ids) and all(x["status"] == "deleted" for x in r["succeeded"])
+    assert len(r["succeeded"]) == len(ids) and all(x["status"] == "rejected" for x in r["succeeded"])
+    assert {s for _, s in fake.calls} == {"rejected"}  # YouTube cannot delete others' comments: reject instead
     hist = c.get("/api/moderation/history", headers=h).json()["items"]
-    assert {x["action"] for x in hist} == {"delete"}  # recorded as the concrete action taken
+    assert {x["action"] for x in hist} == {"reject"}  # recorded as the concrete action taken
+
+
+def test_demo_and_dataset_endpoints_removed():
+    h = register("gone@example.com")
+    assert c.post("/api/auth/demo").status_code in (404, 405)
+    assert c.post("/api/sample/load", headers=h).status_code in (404, 405)
+    assert c.get("/api/datasets", headers=h).status_code == 404
+
+
+def test_cleanup_purges_offline_data():
+    from app import models
+    from app.database import SessionLocal
+    from app.services.cleanup import purge_offline_data
+    with SessionLocal() as db:
+        u = models.User(email="demo@modguard.local", name="Demo", auth_provider="demo", is_demo=True)
+        db.add(u)
+        db.flush()
+        p = models.Post(user_id=u.id, source="sample", platform="instagram", external_id="s1", title="t")
+        db.add(p)
+        db.flush()
+        db.add(models.Comment(user_id=u.id, post_id=p.id, platform="instagram", source="sample", content_hash="x",
+                              author_id="a", author_name="a", text="hi"))
+        db.commit()
+    purge_offline_data()
+    with SessionLocal() as db:
+        assert db.query(models.User).filter_by(email="demo@modguard.local").count() == 0
+        assert db.query(models.Comment).filter(models.Comment.source.in_(["sample", "dataset"])).count() == 0

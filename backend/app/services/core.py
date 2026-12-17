@@ -12,7 +12,6 @@ from . import analyzer
 from .platforms import PlatformError, instagram, youtube
 
 LIVE_SOURCES = {"instagram", "youtube"}
-DATASET_SOURCES = {"sample", "dataset"}
 
 
 def now():
@@ -28,8 +27,9 @@ def get_prefs(db: Session, user: models.User) -> models.Preference:
     return p
 
 
-def mode_sources(user: models.User) -> set[str]:
-    return LIVE_SOURCES if user.active_mode == "live" else DATASET_SOURCES
+def mode_sources(user: models.User | None = None) -> set[str]:
+    """MODGUARD now works on connected accounts only (demo and dataset modes were removed)."""
+    return LIVE_SOURCES
 
 
 def analyze_comments(db: Session, user: models.User, comments: list[models.Comment]) -> dict:
@@ -167,7 +167,7 @@ def execute_action(db: Session, user: models.User, comment: models.Comment, acti
             db.commit()
             raise
     else:
-        message = "Demo/dataset comment: status changed inside MODGUARD only (no platform call)."
+        message = "Status changed inside MODGUARD only (no platform call)."
         if action == "delete":
             restorable = "yes"
 

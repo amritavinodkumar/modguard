@@ -1,6 +1,4 @@
 """Connected Instagram / YouTube accounts and live comment retrieval."""
-from datetime import datetime
-
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -10,7 +8,7 @@ from .. import models
 from ..config import get_settings
 from ..database import get_db
 from ..security import decrypt, get_current_user
-from ..services.core import account_token, analyze_comments
+from ..services.core import account_token, analyze_comments, now
 from ..services.ingest import existing_hashes, get_or_create_post, parse_ts, store_comment
 from ..services.platforms import PlatformError, instagram, parse_youtube_id, youtube
 
@@ -136,7 +134,16 @@ def fetch_comments(body: FetchIn, user=Depends(get_current_user), db: Session = 
             raw = youtube.comments(tok, vid, body.max_comments)
     except PlatformError as e:
         _perr(e)
-    post = get_or_create_post(db, user.id, source=body.platform, platform=body.platform, external_id=meta["id"],
+    new = _store(db, user, body.platform, meta, raw)
+    res = {"post_id": _post_id(db, user, body.platform, meta), "fetched": len(raw), "new": len(new),
+           "duplicates": len(raw) - len(new)}
+    if body.analyze:
+        res.update(analyze_comments(db, user, new))
+    return res
+
+
+def _store(db: Session, user, platform: str, meta: dict, raw: list[dict]) -> list[models.Comment]:
+    post = get_or_create_post(db, user.id, source=platform, platform=platform, external_id=meta["id"],
                               title=meta.get("title", ""), url=meta.get("url", ""), thumbnail=meta.get("thumbnail", ""),
                               published_at=parse_ts(meta.get("published_at")))
     hashes = existing_hashes(db, user.id)
@@ -151,7 +158,52 @@ def fetch_comments(body: FetchIn, user=Depends(get_current_user), db: Session = 
                 c.status = "hidden"
             new.append(c)
     db.commit()
-    res = {"post_id": post.id, "fetched": len(raw), "new": len(new), "duplicates": len(raw) - len(new)}
-    if body.analyze:
-        res.update(analyze_comments(db, user, new))
+    return new
+
+
+def _post_id(db: Session, user, platform: str, meta: dict) -> int | None:
+    return db.scalar(select(models.Post.id).where(models.Post.user_id == user.id, models.Post.source == platform,
+                                                  models.Post.external_id == meta["id"]))
+
+
+SYNC_RECENT_UPLOADS = 3   # newest posts/videos checked on every sync
+SYNC_MAX_POSTS = 6        # cap per account per sync (YouTube: ~1 quota unit per post)
+SYNC_COMMENTS_PER_POST = 100
+
+
+@router.post("/sync")
+def sync(user=Depends(get_current_user), db: Session = Depends(get_db)):
+    """Pull the newest comments for your recent posts on every connected account and analyse the new ones.
+    Called by the dashboard on a timer so the app stays current without manual fetching."""
+    accts = db.scalars(select(models.ConnectedAccount).where(models.ConnectedAccount.user_id == user.id)).all()
+    report, new_all = [], []
+    for a in accts:
+        entry = {"platform": a.platform, "posts_checked": 0, "new": 0, "error": None}
+        try:
+            tok = account_token(db, a)
+            if a.platform == "youtube":
+                ch = youtube.channel(tok)
+                recent = youtube.videos(tok, ch["uploads"])["items"][:SYNC_RECENT_UPLOADS] if ch and ch.get("uploads") else []
+            else:
+                recent = instagram.media(tok, limit=SYNC_RECENT_UPLOADS)["items"]
+            tracked = db.scalars(select(models.Post).where(models.Post.user_id == user.id, models.Post.source == a.platform)
+                                 .order_by(models.Post.created_at.desc()).limit(SYNC_MAX_POSTS)).all()
+            metas, seen = [], set()
+            for m in recent + [{"id": p.external_id, "title": p.title, "url": p.url, "thumbnail": p.thumbnail} for p in tracked]:
+                if m["id"] not in seen and len(metas) < SYNC_MAX_POSTS:
+                    seen.add(m["id"])
+                    metas.append(m)
+            for m in metas:
+                raw = (youtube.comments(tok, m["id"], SYNC_COMMENTS_PER_POST) if a.platform == "youtube"
+                       else instagram.comments(tok, m["id"], SYNC_COMMENTS_PER_POST))
+                new = _store(db, user, a.platform, m, raw)
+                entry["new"] += len(new)
+                new_all += new
+            entry["posts_checked"] = len(metas)
+        except PlatformError as e:
+            db.rollback()
+            entry["error"] = e.message
+        report.append(entry)
+    res = {"synced_at": now().isoformat() + "Z", "accounts": report, "new": len(new_all)}
+    res.update(analyze_comments(db, user, new_all))
     return res

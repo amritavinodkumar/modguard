@@ -19,10 +19,10 @@ export function ToastProvider({ children }) {
         {items.map((t) => {
           const I = Icon[t.type] || Info
           return (
-            <div key={t.id} className="fade-in card flex items-start gap-3 px-4 py-3 text-sm">
-              <I size={18} className={t.type === 'error' ? 'text-[#f08a7e]' : t.type === 'info' ? 'text-accent-lavender' : 'text-[#4fd1b5]'} />
+            <div key={t.id} className="fade-in card flex items-start gap-3 bg-ink-800/90 px-4 py-3 text-sm">
+              <I size={18} className={t.type === 'error' ? 'text-bad' : t.type === 'info' ? 'text-accent-lavender' : 'text-good'} />
               <p className="flex-1 text-mist-100">{t.message}</p>
-              <button onClick={() => setItems((xs) => xs.filter((x) => x.id !== t.id))} className="text-mist-400 hover:text-mist-100" aria-label="Dismiss"><X size={16} /></button>
+              <button onClick={() => setItems((xs) => xs.filter((x) => x.id !== t.id))} className="rounded-full text-mist-400 transition hover:rotate-90 hover:text-mist-100" aria-label="Dismiss"><X size={16} /></button>
             </div>
           )
         })}

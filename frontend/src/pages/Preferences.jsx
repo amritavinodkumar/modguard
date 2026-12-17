@@ -32,15 +32,15 @@ export default function Preferences() {
   }
 
   return (
-    <div className="fade-in max-w-4xl">
-      <PageHeader title="Creator Preferences" subtitle="Tune how MODGUARD evaluates comments for your community. Applied to every analysis."
-        actions={<><label className="flex items-center gap-2 text-xs text-mist-400"><input type="checkbox" className="accent-[#b8b0ff]" checked={reanalyse} onChange={(e) => setReanalyse(e.target.checked)} />Re-evaluate existing comments</label><button className="btn-primary" onClick={save} disabled={busy || !dirty}>{busy ? <Spinner /> : <Save size={15} />} Save changes</button></>} />
+    <div className="stagger max-w-4xl">
+      <PageHeader eyebrow="Configure" title="Creator Preferences" subtitle="Tune how MODGUARD evaluates comments for your community. Applied to every analysis."
+        actions={<><label className="flex cursor-pointer items-center gap-2 text-xs text-mist-400"><input type="checkbox" className="accent-[#c4b5fd]" checked={reanalyse} onChange={(e) => setReanalyse(e.target.checked)} />Re-evaluate existing comments</label><button className="btn-primary" onClick={save} disabled={busy || !dirty}>{busy ? <Spinner /> : <Save size={15} />} Save changes</button></>} />
       <ErrorNote>{err}</ErrorNote>
       <div className="space-y-4">
         <Card title="Moderation strictness" subtitle="How aggressively borderline content is flagged">
           <div className="grid gap-3 sm:grid-cols-3">
             {[['relaxed', 'Relaxed', 'Only clear abuse is flagged. Low-confidence spam and casual profanity pass.'], ['balanced', 'Balanced', 'Recommended. Flags harassment, threats and spam; criticism stays visible.'], ['strict', 'Strict', 'Also flags casual profanity, harsh sarcasm and borderline negativity.']].map(([k, l, d]) => (
-              <button key={k} onClick={() => upd({ strictness: k })} className={`rounded-lg border p-4 text-left transition-colors ${p.strictness === k ? 'border-accent-lavender/70 bg-accent-lavender/[0.08]' : 'border-ink-600 hover:bg-ink-850'}`} aria-pressed={p.strictness === k}>
+              <button key={k} onClick={() => upd({ strictness: k })} className={`relative overflow-hidden rounded-2xl border p-4 text-left transition-all duration-300 ${p.strictness === k ? 'border-accent-lavender/60 bg-gradient-to-br from-accent-cyan/[0.12] via-accent-lavender/[0.12] to-accent-pink/[0.10] shadow-glow' : 'border-white/10 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.04]'}`} aria-pressed={p.strictness === k}>
                 <p className="text-sm font-semibold">{l}</p><p className="mt-1 text-xs text-mist-400">{d}</p>
               </button>
             ))}
@@ -49,8 +49,8 @@ export default function Preferences() {
         <Card title="Categories to filter" subtitle="Unselected categories are still labelled, but recommended for approval. Threats always need review.">
           <div className="grid gap-2 sm:grid-cols-3">
             {FILTERABLE.map((c) => (
-              <label key={c} className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-ink-600 px-3 py-2.5 text-sm hover:bg-ink-850">
-                <input type="checkbox" className="h-4 w-4 accent-[#b8b0ff]" checked={p.filtered_categories.includes(c)} disabled={c === 'threat'}
+              <label key={c} className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-white/10 px-3 py-2.5 text-sm transition hover:border-accent-lavender/30 hover:bg-white/[0.04]">
+                <input type="checkbox" className="h-4 w-4 accent-[#c4b5fd]" checked={p.filtered_categories.includes(c)} disabled={c === 'threat'}
                   onChange={(e) => upd({ filtered_categories: e.target.checked ? [...p.filtered_categories, c] : p.filtered_categories.filter((x) => x !== c) })} />
                 {CATEGORY_LABEL[c]}{c === 'threat' && <span className="text-[10px] text-mist-500">(always)</span>}
               </label>
@@ -58,29 +58,29 @@ export default function Preferences() {
           </div>
         </Card>
         <Card title="Tone & feedback">
-          <div className="divide-y divide-ink-700">
+          <div className="divide-y divide-white/[0.05]">
             <Toggle label="Allow constructive criticism" description="Specific feedback (e.g. “your audio is too quiet”) is recommended for approval. Turn off to review it manually." checked={p.allow_criticism} onChange={(v) => upd({ allow_criticism: v })} />
             <Toggle label="Allow sarcasm" description="Sarcastic comments without direct abuse are approved. Turn off to queue them for review." checked={p.allow_sarcasm} onChange={(v) => upd({ allow_sarcasm: v })} />
           </div>
         </Card>
         <Card title="Custom blocked words & phrases" subtitle="Matched as whole words, case-insensitive. Comments containing them are flagged as “Blocked term”.">
           <div className="flex gap-2">
-            <input className="input" placeholder="Add a word or phrase…" value={term} onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addTerm())} maxLength={80} aria-label="Blocked term" />
+            <input className="input rounded-full px-4" placeholder="Add a word or phrase…" value={term} onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addTerm())} maxLength={80} aria-label="Blocked term" />
             <button className="btn-secondary" onClick={addTerm}><Plus size={15} /> Add</button>
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {p.blocked_terms.length === 0 && <p className="text-xs text-mist-500">No custom terms yet.</p>}
             {p.blocked_terms.map((t) => (
-              <span key={t} className="chip bg-ink-700 py-1 text-mist-100 ring-ink-500">{t}<button onClick={() => upd({ blocked_terms: p.blocked_terms.filter((x) => x !== t) })} aria-label={`Remove ${t}`} className="text-mist-400 hover:text-mist-100"><X size={12} /></button></span>
+              <span key={t} className="chip fade-in bg-accent-lavender/10 py-1 text-mist-100 ring-accent-lavender/30">{t}<button onClick={() => upd({ blocked_terms: p.blocked_terms.filter((x) => x !== t) })} aria-label={`Remove ${t}`} className="text-mist-400 hover:text-mist-100"><X size={12} /></button></span>
             ))}
           </div>
         </Card>
         <Card title="Preferred actions" subtitle="What MODGUARD should recommend for each category. You still confirm every action.">
           <div className="grid gap-3 sm:grid-cols-2">
             {ACTION_CATS.map((c) => (
-              <div key={c} className="flex items-center justify-between gap-3 rounded-lg border border-ink-600 px-3 py-2">
+              <div key={c} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 px-3 py-2 transition hover:border-white/20">
                 <span className="text-sm">{CATEGORY_LABEL[c]}</span>
-                <select className="input w-auto py-1 text-xs" value={p.preferred_actions[c] || 'review'} onChange={(e) => upd({ preferred_actions: { ...p.preferred_actions, [c]: e.target.value } })} aria-label={`Action for ${CATEGORY_LABEL[c]}`}>
+                <select className="input w-auto cursor-pointer rounded-full py-1 text-xs" value={p.preferred_actions[c] || 'review'} onChange={(e) => upd({ preferred_actions: { ...p.preferred_actions, [c]: e.target.value } })} aria-label={`Action for ${CATEGORY_LABEL[c]}`}>
                   <option value="review">Review manually</option><option value="hide">Hide</option><option value="reject">Reject / delete</option><option value="approve">Approve</option>
                 </select>
               </div>
@@ -91,8 +91,8 @@ export default function Preferences() {
         <Card title="Manual review" subtitle="Which comments should be marked as requiring your review">
           <div className="space-y-2">
             {[['flagged', 'Every flagged comment', 'Anything the AI recommends hiding, rejecting or reviewing.'], ['high_only', 'High-severity only', 'Only high/critical items and explicit “review” recommendations.'], ['minimal', 'Minimal', 'Only threats and low-confidence classifications.']].map(([k, l, d]) => (
-              <label key={k} className="flex cursor-pointer items-start gap-3 rounded-lg border border-ink-600 px-3 py-2.5 hover:bg-ink-850">
-                <input type="radio" name="mr" className="mt-1 accent-[#b8b0ff]" checked={p.manual_review === k} onChange={() => upd({ manual_review: k })} />
+              <label key={k} className="flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 px-3 py-2.5 transition hover:border-accent-lavender/30 hover:bg-white/[0.04]">
+                <input type="radio" name="mr" className="mt-1 accent-[#c4b5fd]" checked={p.manual_review === k} onChange={() => upd({ manual_review: k })} />
                 <span><span className="block text-sm font-medium">{l}</span><span className="text-xs text-mist-400">{d}</span></span>
               </label>
             ))}

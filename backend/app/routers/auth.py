@@ -14,7 +14,6 @@ from ..services.core import get_prefs, now
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 settings = get_settings()
-DEMO_EMAIL = "demo@modguard.local"
 
 
 class RegisterIn(BaseModel):
@@ -37,8 +36,8 @@ class LoginIn(BaseModel):
 
 def user_out(u: models.User, db: Session) -> dict:
     accts = db.scalars(select(models.ConnectedAccount).where(models.ConnectedAccount.user_id == u.id)).all()
-    return {"id": u.id, "name": u.name, "email": u.email, "auth_provider": u.auth_provider, "is_demo": u.is_demo,
-            "active_mode": u.active_mode, "created_at": u.created_at.isoformat(),
+    return {"id": u.id, "name": u.name, "email": u.email, "auth_provider": u.auth_provider,
+            "created_at": u.created_at.isoformat(),
             "connected": {a.platform: a.status for a in accts}}
 
 
@@ -49,8 +48,6 @@ def session(u: models.User, db: Session) -> dict:
 @router.post("/register")
 def register(body: RegisterIn, db: Session = Depends(get_db)):
     email = body.email.lower()
-    if email == DEMO_EMAIL:
-        raise HTTPException(400, "This email is reserved")
     if db.scalar(select(models.User).where(models.User.email == email)):
         raise HTTPException(409, "An account with this email already exists")
     u = models.User(email=email, name=body.name.strip(), password_hash=hash_password(body.password))
@@ -68,32 +65,8 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
     return session(u, db)
 
 
-@router.post("/demo")
-def demo_login(db: Session = Depends(get_db)):
-    """Demo account with SYNTHETIC sample data. Clearly separate from real authentication."""
-    from ..services.seed import ensure_demo_data
-    u = db.scalar(select(models.User).where(models.User.email == DEMO_EMAIL))
-    if not u:
-        u = models.User(email=DEMO_EMAIL, name="Demo Creator", auth_provider="demo", is_demo=True)
-        db.add(u)
-        db.commit()
-    ensure_demo_data(db, u)
-    return session(u, db)
-
-
 @router.get("/me")
 def me(user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return user_out(user, db)
-
-
-class ModeIn(BaseModel):
-    mode: str = Field(pattern="^(dataset|live)$")
-
-
-@router.put("/mode")
-def set_mode(body: ModeIn, user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    user.active_mode = body.mode
-    db.commit()
     return user_out(user, db)
 
 
@@ -168,8 +141,6 @@ class PasswordIn(BaseModel):
 
 @router.put("/password")
 def change_password(body: PasswordIn, user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if user.is_demo:
-        raise HTTPException(403, "The demo account has no password")
     if user.password_hash and not verify_password(body.current_password, user.password_hash):
         raise HTTPException(400, "Current password is incorrect")
     user.password_hash = hash_password(body.new_password)
@@ -179,8 +150,6 @@ def change_password(body: PasswordIn, user: models.User = Depends(get_current_us
 
 @router.delete("/account")
 def delete_account(user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if user.is_demo:
-        raise HTTPException(403, "The demo account cannot be deleted")
     db.delete(user)
     db.commit()
     return {"message": "Account and all associated data deleted"}

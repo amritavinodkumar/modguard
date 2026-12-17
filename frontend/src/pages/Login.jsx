@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Eye, EyeOff, Lock, Mail, User, ShieldCheck, Radar, BarChart3, FlaskConical } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, Lock, Mail, User, ShieldCheck, Radar, BarChart3 } from 'lucide-react'
 import Logo from '../components/Logo'
+import Background from '../components/Background'
 import { ErrorNote, Spinner } from '../components/ui'
 import { InstagramGlyph, YouTubeGlyph } from '../components/PlatformIcons'
 import { api } from '../lib/api'
@@ -15,10 +16,10 @@ function Field({ label, icon: Icon, error, right, ...props }) {
       <label className="label" htmlFor={props.id}>{label}</label>
       <div className="relative">
         <Icon size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mist-500" />
-        <input {...props} className={`input pl-9 ${right ? 'pr-10' : ''} ${error ? 'border-[#a9363f] focus:border-[#c2414a] focus:ring-[#c2414a]/20' : ''}`} aria-invalid={!!error} />
+        <input {...props} className={`input pl-9 ${right ? 'pr-10' : ''} ${error ? 'border-bad/60 focus:border-bad focus:ring-bad/20' : ''}`} aria-invalid={!!error} />
         {right}
       </div>
-      {error && <p className="mt-1 text-xs text-[#f08a7e]">{error}</p>}
+      {error && <p className="mt-1 text-xs text-bad">{error}</p>}
     </div>
   )
 }
@@ -78,28 +79,24 @@ export default function Login({ initialTab = 'login' }) {
     } catch (e) { setServerError(e.message); setBusy('') }
   }
 
-  const demo = async () => {
-    setBusy('demo'); setServerError('')
-    try { acceptSession(await api('/auth/demo', { method: 'POST' })) } catch (e) { setServerError(e.message) } finally { setBusy('') }
-  }
-
   return (
-    <div className="flex min-h-screen bg-ink-900">
+    <div className="relative flex min-h-screen">
+      <Background />
       {/* Brand panel */}
-      <div className="relative hidden w-[46%] flex-col justify-between overflow-hidden border-r border-ink-700 bg-ink-950 p-12 lg:flex">
-        <div className="pointer-events-none absolute inset-0 opacity-[0.35]" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, #223050 1px, transparent 0)', backgroundSize: '28px 28px' }} />
-        <div className="relative"><Logo size={34} /></div>
-        <div className="relative max-w-md">
-          <h1 className="text-3xl font-semibold leading-tight tracking-tight text-mist-100">Protect your community without silencing honest feedback.</h1>
-          <p className="mt-4 text-[15px] leading-relaxed text-mist-300">MODGUARD separates harassment, threats and spam from genuine criticism across Instagram and YouTube — and explains every recommendation so you stay in control.</p>
-          <ul className="mt-8 space-y-4">
+      <div className="relative hidden w-[48%] flex-col justify-between overflow-hidden border-r border-white/[0.06] bg-black/30 p-12 backdrop-blur-xl lg:flex">
+        <div className="relative"><Logo size={36} /></div>
+        <div className="relative max-w-lg">
+          <p className="eyebrow mb-4 flex items-center gap-2"><span className="live-dot" /> Real-time comment protection</p>
+          <h1 className="text-4xl font-semibold leading-[1.15] tracking-tight text-mist-100">Protect your community <span className="text-gradient">without silencing honest feedback.</span></h1>
+          <p className="mt-5 text-[15px] leading-relaxed text-mist-300">MODGUARD separates harassment, threats and spam from genuine criticism on your Instagram and YouTube, and explains every recommendation so you stay in control.</p>
+          <ul className="stagger mt-9 space-y-3">
             {[
-              [ShieldCheck, 'Explainable moderation', 'Every flag comes with a reason, severity and confidence.'],
-              [Radar, 'Harassment intelligence', 'Spot repeated targeting and similar abuse across posts.'],
-              [BarChart3, 'Community health', 'Sentiment, trends and moderation history in one place.'],
-            ].map(([I, t, d]) => (
-              <li key={t} className="flex gap-3">
-                <span className="mt-0.5 rounded-lg bg-ink-700 p-2 text-accent-cyan"><I size={16} /></span>
+              [ShieldCheck, 'Explainable moderation', 'Every flag comes with a reason, severity and confidence.', 'text-accent-cyan'],
+              [Radar, 'Harassment intelligence', 'Spot repeated targeting and similar abuse across posts.', 'text-accent-lavender'],
+              [BarChart3, 'Community health', 'Sentiment, trends and moderation history in one place.', 'text-accent-pink'],
+            ].map(([I, t, d, c]) => (
+              <li key={t} className="card card-lift flex gap-3.5 p-4">
+                <span className={`mt-0.5 h-fit rounded-xl bg-white/[0.05] p-2 ring-1 ring-inset ring-white/10 ${c}`}><I size={16} /></span>
                 <span><span className="block text-sm font-medium text-mist-100">{t}</span><span className="text-sm text-mist-400">{d}</span></span>
               </li>
             ))}
@@ -110,9 +107,9 @@ export default function Login({ initialTab = 'login' }) {
 
       {/* Form */}
       <div className="flex flex-1 items-center justify-center px-5 py-10">
-        <div className="w-full max-w-[400px] fade-in">
+        <div className="card fade-in w-full max-w-[430px] p-8 shadow-glow">
           <div className="mb-8 lg:hidden"><Logo size={32} /></div>
-          <h2 className="text-2xl font-semibold tracking-tight">{tab === 'login' ? 'Welcome back' : tab === 'register' ? 'Create your account' : 'Reset your password'}</h2>
+          <h2 className="text-2xl font-semibold tracking-tight text-mist-100">{tab === 'login' ? 'Welcome back' : tab === 'register' ? 'Create your account' : 'Reset your password'}</h2>
           <p className="mt-1.5 text-sm text-mist-400">
             {tab === 'login' ? 'Sign in to your creator workspace.' : tab === 'register' ? 'Start protecting your community in minutes.' : 'Enter your account email and we will send a reset link.'}
           </p>
@@ -120,10 +117,10 @@ export default function Login({ initialTab = 'login' }) {
           {tab !== 'forgot' && (
             <>
               <div className="mt-7 grid grid-cols-2 gap-3">
-                <button type="button" onClick={() => oauth('instagram')} disabled={!!busy} className="btn-secondary py-2.5" title={oauthCfg.instagram ? 'Sign in with Instagram (Business/Creator accounts)' : 'Instagram OAuth not configured on the server yet'}>
+                <button type="button" onClick={() => oauth('instagram')} disabled={!!busy} className="btn-secondary py-2.5 hover:text-accent-pink" title={oauthCfg.instagram ? 'Sign in with Instagram (Business/Creator accounts)' : 'Instagram OAuth not configured on the server yet'}>
                   {busy === 'instagram' ? <Spinner /> : <InstagramGlyph />} Instagram
                 </button>
-                <button type="button" onClick={() => oauth('youtube')} disabled={!!busy} className="btn-secondary py-2.5" title={oauthCfg.youtube ? 'Sign in with Google / YouTube' : 'Google OAuth not configured on the server yet'}>
+                <button type="button" onClick={() => oauth('youtube')} disabled={!!busy} className="btn-secondary py-2.5 hover:text-[#fda4af]" title={oauthCfg.youtube ? 'Sign in with Google / YouTube' : 'Google OAuth not configured on the server yet'}>
                   {busy === 'youtube' ? <Spinner /> : <YouTubeGlyph />} YouTube
                 </button>
               </div>
@@ -132,7 +129,7 @@ export default function Login({ initialTab = 'login' }) {
                   {[!oauthCfg.instagram && 'Instagram', !oauthCfg.youtube && 'YouTube'].filter(Boolean).join(' and ')} sign-in needs developer credentials on the server (see README).
                 </p>
               )}
-              <div className="my-6 flex items-center gap-3 text-xs text-mist-500"><span className="h-px flex-1 bg-ink-600" />or continue with email<span className="h-px flex-1 bg-ink-600" /></div>
+              <div className="my-6 flex items-center gap-3 text-xs text-mist-500"><span className="h-px flex-1 bg-white/10" />or continue with email<span className="h-px flex-1 bg-white/10" /></div>
             </>
           )}
           {tab === 'forgot' && <div className="h-6" />}
@@ -146,13 +143,13 @@ export default function Login({ initialTab = 'login' }) {
                 right={<button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-mist-500 hover:text-mist-200" aria-label={showPw ? 'Hide password' : 'Show password'}>{showPw ? <EyeOff size={15} /> : <Eye size={15} />}</button>} />
             )}
             {tab === 'register' && <Field id="confirm" label="Confirm password" type={showPw ? 'text' : 'password'} icon={Lock} value={form.confirm} onChange={set('confirm')} error={errors.confirm} autoComplete="new-password" placeholder="Repeat password" />}
-            {tab === 'login' && <div className="flex justify-end"><button type="button" onClick={() => switchTab('forgot')} className="text-xs text-accent-lavender hover:underline">Forgot password?</button></div>}
+            {tab === 'login' && <div className="flex justify-end"><button type="button" onClick={() => switchTab('forgot')} className="link text-xs">Forgot password?</button></div>}
 
             <ErrorNote>{serverError}</ErrorNote>
             {info && (
-              <div className="rounded-lg border border-[#1a5350] bg-[#0f3331]/60 px-3 py-2 text-sm text-[#9fe5d3]">
+              <div className="rounded-xl border border-good/25 bg-good/[0.06] px-3.5 py-2.5 text-sm text-good">
                 {info.message}
-                {info.dev_reset_link && <p className="mt-1 text-xs text-mist-300">Development mode (no email service configured): <Link className="text-accent-lavender underline" to={info.dev_reset_link.replace(/^https?:\/\/[^/]+/, '')}>open reset link</Link></p>}
+                {info.dev_reset_link && <p className="mt-1 text-xs text-mist-300">Development mode (no email service configured): <Link className="link underline" to={info.dev_reset_link.replace(/^https?:\/\/[^/]+/, '')}>open reset link</Link></p>}
               </div>
             )}
 
@@ -163,19 +160,10 @@ export default function Login({ initialTab = 'login' }) {
           </form>
 
           <p className="mt-6 text-center text-sm text-mist-400">
-            {tab === 'login' ? <>New to MODGUARD? <button onClick={() => switchTab('register')} className="font-medium text-accent-lavender hover:underline">Create an account</button></>
-              : <>Already have an account? <button onClick={() => switchTab('login')} className="font-medium text-accent-lavender hover:underline">Sign in</button></>}
+            {tab === 'login' ? <>New to MODGUARD? <button onClick={() => switchTab('register')} className="link">Create an account</button></>
+              : <>Already have an account? <button onClick={() => switchTab('login')} className="link">Sign in</button></>}
           </p>
 
-          <div className="mt-8 rounded-lg border border-dashed border-ink-500 px-4 py-3">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="flex items-center gap-1.5 text-sm font-medium text-mist-100"><FlaskConical size={14} className="text-accent-violet" /> Explore the demo</p>
-                <p className="mt-0.5 text-xs text-mist-400">Separate demo account with synthetic sample comments. Not a platform login.</p>
-              </div>
-              <button onClick={demo} className="btn-ghost shrink-0 border border-ink-500" disabled={!!busy}>{busy === 'demo' ? <Spinner /> : 'Try demo'}</button>
-            </div>
-          </div>
         </div>
       </div>
     </div>
