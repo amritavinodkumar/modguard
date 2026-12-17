@@ -6,11 +6,11 @@ import { useToast } from '../components/Toast'
 import { api } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 
-const Row = ({ ok, label, detail }) => (
+const Row = ({ ok, label, detail, okText = 'Configured', offText = 'Not configured' }) => (
   <li className="flex items-start gap-3 py-2.5">
     {ok ? <CheckCircle2 size={17} className="mt-0.5 text-[#4fd1b5]" /> : <CircleDashed size={17} className="mt-0.5 text-mist-500" />}
     <div className="flex-1"><p className="text-sm font-medium">{label}</p><p className="text-xs text-mist-400">{detail}</p></div>
-    <span className={`text-xs ${ok ? 'text-[#4fd1b5]' : 'text-mist-500'}`}>{ok ? 'Configured' : 'Not configured'}</span>
+    <span className={`text-xs ${ok ? 'text-[#4fd1b5]' : 'text-mist-500'}`}>{ok ? okText : offText}</span>
   </li>
 )
 
@@ -34,6 +34,12 @@ export default function SettingsPage() {
   const deleteAccount = async () => { try { await api('/auth/account', { method: 'DELETE' }); logout(); nav('/login') } catch (e) { toast(e.message, 'error') } }
   const i = health?.integrations || {}
   const engine = health?.analysis_engine?.active
+  const ml = health?.analysis_engine?.ml
+  const mlVerified = health?.analysis_engine?.ml_thresholds_verified
+  const llmLabel = engine === 'gemini' ? 'Gemini API' : engine === 'n8n' ? 'n8n workflow → Gemini' : null
+  const engineLabel = !health ? '…'
+    : ml ? `Local ML models + rules; uncertain comments → ${llmLabel || 'human review (no Gemini configured)'}`
+    : engine === 'demo' ? 'Demo rule-based analyzer' : llmLabel || '…'
 
   return (
     <div className="fade-in max-w-3xl">
@@ -58,9 +64,12 @@ export default function SettingsPage() {
           </Card>
         )}
         <Card title="Integrations & AI engine" subtitle="Server-side configuration (backend/.env). Keys are never exposed to the browser.">
-          <p className="mb-2 text-sm">Active analysis engine: <span className="font-semibold text-accent-cyan">{engine === 'demo' ? 'Demo rule-based analyzer' : engine === 'gemini' ? 'Gemini API' : engine === 'n8n' ? 'n8n workflow → Gemini' : '…'}</span></p>
+          <p className="mb-2 text-sm">Active analysis engine: <span className="font-semibold text-accent-cyan">{engineLabel}</span></p>
           <ul className="divide-y divide-ink-700">
-            <Row ok={i.gemini} label="Gemini API" detail="GEMINI_API_KEY — LLM classification with structured JSON output. Falls back to the demo analyzer on failure." />
+            <Row ok={ml} okText="Loaded" offText="Not found" label="Local ML models" detail={`backend/ml/models — offensive-language model (Tamil, Tanglish, English) and spam model. They only recommend; uncertain comments go to Gemini or to your review.${ml && !mlVerified ? ' Warning: the decision thresholds were tuned on different model files; re-run scripts/tune_thresholds.py.' : ''}`} />
+            <Row ok={i.gemini} label="Gemini API" detail={ml
+              ? 'GEMINI_API_KEY — classifies only the comments the ML models are unsure about. If it is missing or fails, those comments go to your review.'
+              : 'GEMINI_API_KEY — LLM classification with structured JSON output. Falls back to the demo analyzer on failure.'} />
             <Row ok={i.n8n} label="n8n workflow" detail="N8N_WEBHOOK_URL — routes comment batches through the n8n workflow (n8n/modguard_workflow.json)." />
             <Row ok={i.instagram} label="Instagram (Meta) OAuth" detail="INSTAGRAM_APP_ID / INSTAGRAM_APP_SECRET — Instagram API with Instagram Login." />
             <Row ok={i.youtube} label="Google OAuth / YouTube Data API" detail="GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET — YouTube Data API v3." />

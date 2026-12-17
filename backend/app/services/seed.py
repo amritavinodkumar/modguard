@@ -28,12 +28,11 @@ def load_sample(db: Session, user: models.User, analyze: bool = True) -> dict:
 
 
 def ensure_demo_data(db: Session, user: models.User):
+    """Load the synthetic sample comments for the demo account.
+
+    No moderation actions are seeded: every comment starts as "pending" and the moderation
+    history starts empty, so nothing suggests that ModGuard moderates comments by itself.
+    """
     has = db.scalar(select(models.Comment.id).where(models.Comment.user_id == user.id).limit(1))
     if not has:
         load_sample(db, user)
-        # Seed a few historical decisions so history/analytics are not empty in the demo.
-        from .core import execute_action
-        flagged = db.scalars(select(models.Comment).where(models.Comment.user_id == user.id,
-                                                          models.Comment.category.in_(["spam"]))).all()
-        for c in flagged[:3]:
-            execute_action(db, user, c, "hide")
