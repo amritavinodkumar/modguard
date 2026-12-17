@@ -5,6 +5,7 @@ import { Loading } from './components/ui'
 import Login from './pages/Login'
 import ResetPassword from './pages/ResetPassword'
 import OAuthComplete from './pages/OAuthComplete'
+import { DataDeletion, Privacy, Terms } from './pages/Legal'
 import Dashboard from './pages/Dashboard'
 import PostAnalysis from './pages/PostAnalysis'
 import Moderation from './pages/Moderation'
@@ -31,6 +32,9 @@ export default function App() {
       <Route path="/forgot-password" element={<Login initialTab="forgot" />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/oauth/complete" element={<OAuthComplete />} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/terms" element={<Terms />} />
+      <Route path="/data-deletion" element={<DataDeletion />} />
       <Route element={<Protected><Layout /></Protected>}>
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/analysis" element={<PostAnalysis />} />

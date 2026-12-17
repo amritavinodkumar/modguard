@@ -1,4 +1,5 @@
 import logging
+from pathlib import Path
 import threading
 from contextlib import asynccontextmanager
 
@@ -95,8 +96,32 @@ for r in (auth.router, oauth.router, accounts.router, comments.router, insights.
     app.include_router(r)
 
 
+@app.get("/api/public")
+def public_info():
+    """Non-secret details for the public Privacy / Terms / Data deletion pages."""
+    return {"operator": settings.operator_name, "contact_email": settings.contact_email,
+            "public_url": settings.public_url or settings.frontend_url}
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok", "analysis_engine": engine_status(),
             "integrations": {"instagram": settings.instagram_configured, "youtube": settings.youtube_configured,
                              "n8n": bool(settings.n8n_webhook_url), "gemini": bool(settings.gemini_api_key)}}
+
+
+# ---------------------------------------------------------------- serve the built website (production)
+# After `npm run build`, one server delivers both the website and the API from the same address,
+# which is what a public deployment (and Meta / Google review) needs.
+FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+if (FRONTEND_DIST / "index.html").exists():
+    from fastapi.responses import FileResponse
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa(full_path: str):
+        if full_path.startswith("api/"):
+            return JSONResponse(status_code=404, content={"detail": "Not found"})
+        f = (FRONTEND_DIST / full_path).resolve()
+        if full_path and f.is_file() and FRONTEND_DIST in f.parents:
+            return FileResponse(f)
+        return FileResponse(FRONTEND_DIST / "index.html")  # client-side routes like /dashboard

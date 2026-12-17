@@ -5,6 +5,7 @@ import Logo from '../components/Logo'
 import Background from '../components/Background'
 import { ErrorNote, Spinner, ThemeToggle } from '../components/ui'
 import { InstagramGlyph, YouTubeGlyph } from '../components/PlatformIcons'
+import { LegalLinks } from './Legal'
 import { api } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 
@@ -107,7 +108,7 @@ export default function Login({ initialTab = 'login' }) {
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-mist-500">Uses official Meta and Google APIs only. MODGUARD never asks for your Instagram password.</p>
+        <div className="relative space-y-2"><p className="text-xs text-mist-500">Uses official Meta and Google APIs only. MODGUARD never asks for your Instagram password.</p><LegalLinks /></div>
       </div>
 
       {/* Form */}
@@ -173,6 +174,8 @@ export default function Login({ initialTab = 'login' }) {
             {tab === 'login' ? <>New to MODGUARD? <button onClick={() => switchTab('register')} className="link">Create an account</button></>
               : <>Already have an account? <button onClick={() => switchTab('login')} className="link">Sign in</button></>}
           </p>
+          {tab === 'register' && <p className="mt-3 text-center text-xs text-mist-500">By creating an account you agree to the <Link to="/terms" className="link">Terms of service</Link> and <Link to="/privacy" className="link">Privacy policy</Link>.</p>}
+          <LegalLinks className="mt-6 justify-center lg:hidden" />
 
         </div>
       </div>

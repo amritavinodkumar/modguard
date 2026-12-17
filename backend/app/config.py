@@ -2,6 +2,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -19,6 +20,20 @@ class Settings(BaseSettings):
     backend_url: str = "http://localhost:8000"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     max_upload_mb: int = 10
+
+    # Public deployment: the one HTTPS address where MODGUARD is served (e.g. https://modguard.example.com).
+    # When set, the frontend URL, CORS origin and both OAuth redirect URIs default to it.
+    public_url: str = ""
+    # Shown on the Privacy, Terms and Data deletion pages so users know who to contact.
+    contact_email: str = ""
+    operator_name: str = "the MODGUARD team"
+
+    # Email for password-reset links (any SMTP provider, e.g. Gmail: smtp.gmail.com, 587, an app password)
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""  # e.g. "MODGUARD <you@gmail.com>"
 
     # AI
     gemini_api_key: str = ""
@@ -45,6 +60,27 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = "http://localhost:8000/api/oauth/youtube/callback"
+
+    @model_validator(mode="after")
+    def _public_defaults(self):
+        url = self.public_url.strip().rstrip("/")
+        if url:
+            self.public_url = url
+            if self.frontend_url == "http://localhost:5173":
+                self.frontend_url = url
+            if url not in self.cors_origins:
+                self.cors_origins = f"{self.cors_origins},{url}"
+            if self.google_redirect_uri.startswith("http://localhost"):
+                self.google_redirect_uri = f"{url}/api/oauth/youtube/callback"
+            if "YOUR-" in self.instagram_redirect_uri:
+                self.instagram_redirect_uri = f"{url}/api/oauth/instagram/callback"
+        # Hosts such as Render, Railway and Neon hand out postgres:// URLs; SQLAlchemy needs the driver named.
+        for prefix in ("postgres://", "postgresql://"):
+            if self.database_url.startswith(prefix):
+                self.database_url = "postgresql+psycopg://" + self.database_url[len(prefix):]
+        if not self.is_dev and (self.secret_key.startswith("dev-insecure") or len(self.secret_key) < 32):
+            raise ValueError("APP_ENV is production but SECRET_KEY is missing or too short (use 32+ random characters).")
+        return self
 
     @property
     def cors_list(self) -> list[str]:

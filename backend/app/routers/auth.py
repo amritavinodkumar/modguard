@@ -11,6 +11,7 @@ from ..config import get_settings
 from ..database import get_db
 from ..security import create_access_token, get_current_user, hash_password, random_token, sha256, verify_password
 from ..services.core import get_prefs, now
+from ..services.mailer import send_email
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 settings = get_settings()
@@ -109,16 +110,22 @@ class ForgotIn(BaseModel):
 
 @router.post("/forgot-password")
 def forgot(body: ForgotIn, db: Session = Depends(get_db)):
-    """Always returns the same message to avoid revealing which emails exist.
-    No email provider is configured in this MVP: in development the reset link is returned for testing."""
+    """Always returns the same message to avoid revealing which accounts exist. The link is emailed when SMTP is
+    configured; in local development without SMTP it is returned in the response instead, for testing."""
     msg = {"message": "If an account exists for that email, a reset link has been sent."}
     u = find_user(db, body.email)
-    if u and u.password_hash:
+    if u and u.password_hash and (u.email or settings.is_dev):
         token = random_token()
         u.reset_token_hash, u.reset_token_expires = sha256(token), now() + timedelta(minutes=30)
         db.commit()
-        if settings.is_dev:
-            msg["dev_reset_link"] = f"{settings.frontend_url}/reset-password?token={token}"
+        link = f"{settings.frontend_url}/reset-password?token={token}"
+        sent = bool(u.email) and send_email(
+            u.email, "Reset your MODGUARD password",
+            f"Hi {u.name},\n\nSomeone asked to reset the password for your MODGUARD account. "
+            f"Open this link within 30 minutes to choose a new one:\n\n{link}\n\n"
+            "If this wasn't you, ignore this email; your password stays the same.\n\n— MODGUARD")
+        if settings.is_dev and not sent:
+            msg["dev_reset_link"] = link  # local development without an email provider
     return msg
 
 

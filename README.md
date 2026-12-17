@@ -206,6 +206,43 @@ Token handling:
 
 ---
 
+## Deploying so anyone can use it
+
+Running on your laptop, MODGUARD is only reachable by you. Letting anyone sign in takes three things, and only the first is code.
+
+### 1. Put MODGUARD online
+The repository's `Dockerfile` builds the website and the API into one container, served from one HTTPS address. Any host that runs a Dockerfile works (Render, Railway, Fly.io, Koyeb, a VPS).
+
+1. Create a PostgreSQL database. Free options include Neon and Supabase. Many hosts restart containers and wipe local files, so SQLite is not suitable online.
+2. Create a web service from this GitHub repository, using the Dockerfile.
+3. Set these environment variables on the host (never commit them):
+   * `APP_ENV=production`
+   * `SECRET_KEY` (48+ random characters; the server refuses to start without a strong one)
+   * `TOKEN_ENCRYPTION_KEY` (a Fernet key) so stored platform tokens survive a `SECRET_KEY` change
+   * `DATABASE_URL` (the `postgres://...` URL your database gives you works as is)
+   * `PUBLIC_URL` (your service's HTTPS address), `CONTACT_EMAIL`, `OPERATOR_NAME`
+   * `GEMINI_API_KEY`, and the `META_*`, `INSTAGRAM_CONFIG_ID`, `GOOGLE_*` and `SMTP_*` values
+4. In Meta and Google, change the redirect URLs to `https://<your address>/api/oauth/instagram/callback` and `https://<your address>/api/oauth/youtube/callback`.
+5. Free plans that "sleep" when idle also pause the background auto-sync. Use an always-on plan if comments must keep syncing while nobody visits.
+
+Tested: the image builds; it refuses to start in production without a strong `SECRET_KEY`; with one, it ran against PostgreSQL 16 and served the website, API and legal pages. The whole test suite also passes on PostgreSQL. It has **not yet been deployed to a real host**.
+
+### 2. Meta App Review (so any Instagram account can connect)
+Until then, only Instagram accounts added as testers in your Meta app can connect; everyone else sees "App not active".
+* In the Meta app dashboard, fill in **App settings → Basic**: app icon, category, Privacy policy URL (`/privacy`), Terms of service URL (`/terms`) and User data deletion → Data deletion instructions URL (`/data-deletion`).
+* Complete **Business verification** for your business portfolio.
+* Request **Advanced Access** for `instagram_basic` and `instagram_manage_comments` through **App Review**. For each permission, explain how MODGUARD uses it and attach a screen recording of the flow (connect Instagram, sync, review a flagged comment, hide it).
+* When approved, switch the app to **Live**. Review typically takes days to a few weeks.
+
+### 3. Google verification (so any Google account can sign in with YouTube)
+Until then, only listed test users can sign in (up to 100); others are blocked by Google.
+* Google requires an **authorized domain you own**, verified in Google Search Console. A free subdomain of a hosting provider cannot be verified, so you need your own domain (about $10/year) pointed at the service.
+* In the OAuth consent screen, add the homepage, privacy policy and terms links, then **Publish app** and submit for verification. `youtube.force-ssl` is a sensitive scope, so Google asks for a demo video and a justification.
+
+Email/username + password sign-in works for everyone as soon as the site is online. Set up `SMTP_*` so "Forgot password" can email reset links.
+
+---
+
 ## Security
 * Passwords are hashed with bcrypt. Sessions use JWT bearer tokens (HS256, 12-hour expiry, stored in `localStorage`). For production, consider httpOnly cookies and CSRF protection.
 * OAuth uses a `state` parameter, a 15-minute state expiry and PKCE (Google). Login hand-off uses a one-time code, so no JWT ever appears in a URL.
@@ -222,6 +259,6 @@ Token handling:
 * **Tamil and Tanglish support** is a small hand-built lexicon plus Gemini's multilingual ability. It has not been evaluated for accuracy.
 * **Instagram and YouTube OAuth, fetching and moderation** are implemented against the official API documentation but **untested with real credentials**. Expect small fixes during first real use, such as API version or field changes.
 * **Pattern detection** uses heuristics: near-duplicate text, time windows and repeat counts. It reports *evidence levels*, never intent.
-* There is no email service, so the password-reset link is only shown on screen in development mode.
+* Password-reset emails need `SMTP_*` settings. Without them, the reset link is only shown on screen in local development.
 * The background sync runs inside the backend process: if the backend is stopped, nothing syncs. For an always-on service, deploy the backend to a server.
 * Instagram sign-in only works for accounts with a role on your Meta app until it passes Meta App Review; Google sign-in only works for listed test users until the app is verified. Email/username + password sign-in works for everyone.

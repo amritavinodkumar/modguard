@@ -1,7 +1,7 @@
 """Comments, posts, analysis and moderation queue."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from .. import models
@@ -56,7 +56,8 @@ def list_comments(
         s = f"%{search.strip()[:100]}%"
         q = q.where(or_(models.Comment.text.ilike(s), models.Comment.author_name.ilike(s)))
     total = db.scalar(select(func.count()).select_from(q.subquery()))
-    sev_rank = func.coalesce(func.instr("nonelowmediumhighcritical", models.Comment.severity), 0)
+    # portable severity ordering (works on SQLite and PostgreSQL)
+    sev_rank = case({"low": 1, "medium": 2, "high": 3, "critical": 4}, value=models.Comment.severity, else_=0)
     if sort == "risk":
         q = q.order_by(sev_rank.desc(), models.Comment.confidence.desc(), models.Comment.id.desc())
     elif sort == "oldest":

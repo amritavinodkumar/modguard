@@ -2,7 +2,7 @@
 import os
 import tempfile
 
-os.environ["DATABASE_URL"] = f"sqlite:///{tempfile.mkdtemp()}/test.db"
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{tempfile.mkdtemp()}/test.db"
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["N8N_WEBHOOK_URL"] = ""
 
@@ -358,3 +358,43 @@ def test_sync_survives_network_error(monkeypatch):
     monkeypatch.setattr(fake, "channel", boom)
     r = c.post("/api/accounts/sync", headers=h)
     assert r.status_code == 200 and "Could not reach YouTube" in r.json()["accounts"][0]["error"]
+
+
+def test_password_reset_email_is_sent(monkeypatch):
+    from app.routers import auth
+    sent = []
+    monkeypatch.setattr(auth, "send_email", lambda to, subject, text: sent.append((to, subject, text)) or True)
+    register("mailme@example.com")
+    r = c.post("/api/auth/forgot-password", json={"email": "mailme@example.com"}).json()
+    assert "dev_reset_link" not in r  # emailed, so not shown on screen
+    assert sent and sent[0][0] == "mailme@example.com" and "/reset-password?token=" in sent[0][2]
+    token = sent[0][2].split("token=")[1].split()[0]
+    assert c.post("/api/auth/reset-password", json={"token": token, "password": "brandnew123"}).status_code == 200
+    # unknown accounts get the same answer and no email
+    assert c.post("/api/auth/forgot-password", json={"email": "nobody@example.com"}).json()["message"] == r["message"]
+    assert len(sent) == 1
+
+
+def test_mailer_talks_smtp(monkeypatch):
+    """send_email speaks real SMTP (checked against a stub server object)."""
+    import smtplib
+
+    from app.config import get_settings
+    from app.services import mailer
+    s = get_settings()
+    for k, v in {"smtp_host": "smtp.example.com", "smtp_port": 587, "smtp_user": "u", "smtp_password": "p", "smtp_from": "MODGUARD <m@example.com>"}.items():
+        monkeypatch.setattr(s, k, v)
+    log = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=None): log.append(("connect", host, port))
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def ehlo(self): pass
+        def has_extn(self, name): return True
+        def starttls(self, context=None): log.append(("starttls",))
+        def login(self, u, p): log.append(("login", u))
+        def send_message(self, msg): log.append(("send", msg["To"], msg["Subject"]))
+    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
+    assert mailer.send_email("x@example.com", "Hi", "body")
+    assert log == [("connect", "smtp.example.com", 587), ("starttls",), ("login", "u"), ("send", "x@example.com", "Hi")]
