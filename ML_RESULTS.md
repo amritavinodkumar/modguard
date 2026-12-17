@@ -161,3 +161,196 @@ Trained on Tamil train + OLID train (45600 rows). Parameters chosen by the mean 
 - Models: `backend/ml/models/{tamil_offensive,english_offensive,combined_offensive,spam}.joblib` plus a `.json` with params and versions (gitignored).
 - Full numbers: `data/processed/ml_results.json` (gitignored).
 - Reproduce: `py -X utf8 scripts/check_data_quality.py && py -X utf8 scripts/prepare_data.py && py -X utf8 scripts/train_eval.py`.
+
+<!-- THRESHOLDS:START (written by scripts/tune_thresholds.py) -->
+## 9. Analyzer decision thresholds (dev only)
+
+Chosen on dev data only; no test data used. Between `low` and `high` is the uncertain band (Gemini, else human review).
+
+- **Offensive:** maximise pooled dev auto-decided %, subject to, for Tamil/Tanglish **and** English separately, OFFENSIVE precision of auto-flagged comments ≥ 0.80 and wrongly cleared ≤ 10% of all genuinely offensive comments in that language's dev set (sweep and chart: §10). Applied 2026-12-16; it replaces 0.17 / 0.87 from a pooled rule, which cleared 10.5% of English dev offensive comments.
+- **Spam:** `high` = smallest threshold with precision ≥ 0.95; `low` = largest threshold that auto-clears at most 5% of spam (verification: §11).
+
+| Model | Precision target | Max auto-cleared positives | low | high |
+|---|---|---|---|---|
+| combined_offensive | 0.8 | 10% | 0.16 | 0.87 |
+| spam | 0.95 | 5% | 0.38 | 0.58 |
+
+Spam has no dev split: its probabilities are out-of-fold leave-one-video-out predictions (duplicate groups kept out of training), with the saved model's parameters.
+
+### Margin to the limits (limitation)
+
+The offensive thresholds sit on the limits by construction. Margins in dev comments, with 95% Wilson intervals:
+
+| Dev set | Precision (95% CI) | Spare correct flags before < 0.80 | Wrongly cleared (95% CI) | Spare offensive comments before > 10% |
+|---|---|---|---|---|
+| Tamil/Tanglish | 0.802 (0.763–0.835) | 0 of 469 flagged | 8.7% (7.1%–10.6%) | 13 of 1023 offensive |
+| English | 0.821 (0.757–0.872) | 3 of 168 flagged | 8.9% (6.6%–11.9%) | 5 of 440 offensive |
+
+**English dev margin is thin.** English dev has only 440 offensive comments, so each one is 0.23 percentage points of the wrongly-cleared share. Moving `low` from 0.16 to 0.17 alone takes English from 8.9% to 10.5%, over the limit. The confidence intervals cross both limits for both languages, so on new comments either limit can be exceeded. Treat 0.80 / 10% as dev targets, not guarantees, and re-check them on real labelled creator comments.
+
+**Offensive, all dev (Tamil + English)**: n=5541; auto-decided 3215 (58.0%), uncertain 2326 (42.0%).
+
+On auto-decided comments (p ≤ 0.16 → NOT_OFFENSIVE, p ≥ 0.87 → OFFENSIVE): macro-F1 0.878
+
+| Class | Precision | Recall | F1 | Support |
+|---|---|---|---|---|
+| NOT_OFFENSIVE | 0.950 | 0.952 | 0.951 | 2573 |
+| OFFENSIVE | 0.807 | 0.801 | 0.804 | 642 |
+
+| true \ predicted | NOT_OFFENSIVE | OFFENSIVE |
+|---|---|---|
+| **NOT_OFFENSIVE** | 2450 | 123 |
+| **OFFENSIVE** | 128 | 514 |
+
+Where the 1463 true OFFENSIVE comments go: auto-flagged 514 (35.1%), uncertain 821 (56.1%), auto-cleared 128 (8.7%).
+
+**Offensive, English dev only**: n=1325; auto-decided 519 (39.2%), uncertain 806 (60.8%).
+
+On auto-decided comments (p ≤ 0.16 → NOT_OFFENSIVE, p ≥ 0.87 → OFFENSIVE): macro-F1 0.850
+
+| Class | Precision | Recall | F1 | Support |
+|---|---|---|---|---|
+| NOT_OFFENSIVE | 0.889 | 0.912 | 0.900 | 342 |
+| OFFENSIVE | 0.821 | 0.780 | 0.800 | 177 |
+
+| true \ predicted | NOT_OFFENSIVE | OFFENSIVE |
+|---|---|---|
+| **NOT_OFFENSIVE** | 312 | 30 |
+| **OFFENSIVE** | 39 | 138 |
+
+Where the 440 true OFFENSIVE comments go: auto-flagged 138 (31.4%), uncertain 263 (59.8%), auto-cleared 39 (8.9%).
+
+**Offensive, Tamil/Tanglish dev only**: n=4216; auto-decided 2696 (63.9%), uncertain 1520 (36.1%).
+
+On auto-decided comments (p ≤ 0.16 → NOT_OFFENSIVE, p ≥ 0.87 → OFFENSIVE): macro-F1 0.882
+
+| Class | Precision | Recall | F1 | Support |
+|---|---|---|---|---|
+| NOT_OFFENSIVE | 0.960 | 0.958 | 0.959 | 2231 |
+| OFFENSIVE | 0.802 | 0.809 | 0.805 | 465 |
+
+| true \ predicted | NOT_OFFENSIVE | OFFENSIVE |
+|---|---|---|
+| **NOT_OFFENSIVE** | 2138 | 93 |
+| **OFFENSIVE** | 89 | 376 |
+
+Where the 1023 true OFFENSIVE comments go: auto-flagged 376 (36.8%), uncertain 558 (54.5%), auto-cleared 89 (8.7%).
+
+**Spam, held-out leave-one-video-out probabilities**: n=1953; auto-decided 1896 (97.1%), uncertain 57 (2.9%).
+
+On auto-decided comments (p ≤ 0.38 → NOT_SPAM, p ≥ 0.58 → SPAM): macro-F1 0.948
+
+| Class | Precision | Recall | F1 | Support |
+|---|---|---|---|---|
+| NOT_SPAM | 0.946 | 0.948 | 0.947 | 920 |
+| SPAM | 0.951 | 0.949 | 0.950 | 976 |
+
+| true \ predicted | NOT_SPAM | SPAM |
+|---|---|---|
+| **NOT_SPAM** | 872 | 48 |
+| **SPAM** | 50 | 926 |
+
+Where the 1003 true SPAM comments go: auto-flagged 926 (92.3%), uncertain 27 (2.7%), auto-cleared 50 (5.0%).
+
+<!-- THRESHOLDS:END -->
+
+<!-- SWEEP:START (written by scripts/threshold_sweep.py) -->
+## 10. Offensive threshold trade-off (dev only)
+
+Dev data only (Tamil dev 4,216 + OLID dev 1,325; combined model trained on train only). No test data is used. `thresholds.json` currently holds low 0.16 / high 0.87; the previous pair was 0.17 / 0.87.
+
+Rule, fixed before the sweep: maximise pooled dev auto-decided %, subject to, for Tamil/Tanglish **and** English separately: OFFENSIVE precision of auto-flagged comments ≥ 0.80, and offensive comments wrongly cleared (p ≤ low) ≤ 10% of **all** genuinely offensive comments in that language's dev set. Ties: lower wrongly-cleared, then higher precision. Grid: 0.01 steps, low < high.
+
+A shared pair meets both limits for **both** languages: **low 0.16 / high 0.87** (applied in `thresholds.json`).
+
+![Threshold trade-off](docs/img/threshold_tradeoff.png)
+
+Left/middle: `high` varies with `low` fixed at the selected value. Right: `low` varies with `high` fixed. Dots mark the selected pair. "Offensive auto-flagged" = auto-flagged offensive ÷ all offensive.
+
+**Previous thresholds (low 0.17 / high 0.87)**
+
+| Dev set | n | Auto-decided | Auto-flagged | Precision | Offensive auto-flagged | Wrongly cleared | Meets both limits |
+|---|---|---|---|---|---|---|---|
+| Overall | 5541 | 59.2% | 637 | 0.807 | 35.1% | 9.6% | yes |
+| Tamil/Tanglish | 4216 | 65.0% | 469 | 0.802 | 36.8% | 9.3% | yes |
+| English | 1325 | 40.8% | 168 | 0.821 | 31.4% | 10.5% | **no** |
+
+**Selected thresholds (low 0.16 / high 0.87)**
+
+| Dev set | n | Auto-decided | Auto-flagged | Precision | Offensive auto-flagged | Wrongly cleared | Meets both limits |
+|---|---|---|---|---|---|---|---|
+| Overall | 5541 | 58.0% | 637 | 0.807 | 35.1% | 8.7% | yes |
+| Tamil/Tanglish | 4216 | 63.9% | 469 | 0.802 | 36.8% | 8.7% | yes |
+| English | 1325 | 39.2% | 168 | 0.821 | 31.4% | 8.9% | yes |
+
+Per-language optimum under the same rule (information only; a single shared pair is all that can be deployed without a language router, DEBT #19):
+
+- Tamil/Tanglish alone: low 0.18 / high 0.84 → Tamil/Tanglish auto-decided 67.2% (precision 0.800, wrongly cleared 9.7%).
+- English alone: low 0.16 / high 0.87 → English auto-decided 39.2% (precision 0.821, wrongly cleared 8.9%).
+
+Supporting sweep (each cell: auto-decided / precision / offensive auto-flagged / wrongly cleared):
+
+| low / high (vary high) | Overall auto / prec / flagged / cleared | Tamil/Tanglish auto / prec / flagged / cleared | English auto / prec / flagged / cleared |
+|---|---|---|---|
+| 0.16 / 0.7 | 67% / 0.71 / 55% / 8.7% | 72% / 0.72 / 56% / 8.7% | 52% / 0.69 / 52% / 8.9% |
+| 0.16 / 0.75 | 64% / 0.73 / 49% / 8.7% | 70% / 0.74 / 51% / 8.7% | 48% / 0.69 / 44% / 8.9% |
+| 0.16 / 0.8 | 62% / 0.77 / 44% / 8.7% | 67% / 0.78 / 46% / 8.7% | 44% / 0.74 / 40% / 8.9% |
+| 0.16 / 0.85 | 59% / 0.80 / 38% / 8.7% | 65% / 0.80 / 39% / 8.7% | 41% / 0.79 / 34% / 8.9% |
+| 0.16 / 0.9 | 56% / 0.83 / 30% / 8.7% | 62% / 0.83 / 32% / 8.7% | 37% / 0.84 / 26% / 8.9% |
+| 0.16 / 0.95 | 53% / 0.86 / 20% / 8.7% | 59% / 0.84 / 22% / 8.7% | 32% / 0.92 / 16% / 8.9% |
+
+| low / high (vary low) | Overall auto / prec / flagged / cleared | Tamil/Tanglish auto / prec / flagged / cleared | English auto / prec / flagged / cleared |
+|---|---|---|---|
+| 0.05 / 0.87 | 39% / 0.81 / 35% / 2.3% | 45% / 0.80 / 37% / 2.9% | 20% / 0.82 / 31% / 0.7% |
+| 0.1 / 0.87 | 50% / 0.81 / 35% / 5.5% | 56% / 0.80 / 37% / 6.2% | 30% / 0.82 / 31% / 4.1% |
+| 0.15 / 0.87 | 57% / 0.81 / 35% / 8.0% | 63% / 0.80 / 37% / 8.5% | 37% / 0.82 / 31% / 6.8% |
+| 0.2 / 0.87 | 62% / 0.81 / 35% / 11.8% | 68% / 0.80 / 37% / 11.3% | 45% / 0.82 / 31% / 13.0% |
+| 0.25 / 0.87 | 67% / 0.81 / 35% / 14.6% | 71% / 0.80 / 37% / 14.1% | 51% / 0.82 / 31% / 15.7% |
+| 0.3 / 0.87 | 70% / 0.81 / 35% / 17.3% | 74% / 0.80 / 37% / 16.6% | 57% / 0.82 / 31% / 18.9% |
+
+Caveat: the selected pair sits on the limits by construction, and the English dev margin is thin (see §9, *Margin to the limits*).
+<!-- SWEEP:END -->
+
+<!-- SPAMCHECK:START (written by scripts/verify_spam_thresholds.py) -->
+## 11. Spam threshold selection: verification
+
+**How the applied spam thresholds were chosen (§9).** Spam has no dev split. `tune_thresholds.py` takes the saved model's parameters, refits on 4 videos and predicts the 5th (5 folds), and chooses thresholds on these out-of-fold probabilities: precision ≥ 0.95, ≤ 5% of spam auto-cleared.
+
+**Fold checks (asserted).** In every fold the held-out video, its comments and its duplicate groups are absent from training:
+
+| Held-out video | Video in train | Shared comment IDs | Shared duplicate groups | Shared normalised texts |
+|---|---|---|---|---|
+| Eminem | no | 0 | 0 | 0 |
+| KatyPerry | no | 0 | 0 | 0 |
+| LMFAO | no | 0 | 0 | 0 |
+| Psy | no | 0 | 0 | 0 |
+| Shakira | no | 0 | 0 | 0 |
+
+Shared normalised texts can only be 0 here, because duplicate groups are defined on normalised text.
+
+**Leakage found, and its size.** There is no test-set leakage (spam has no test set; nothing in a held-out video is trained on). But two choices reuse the same five folds, so the §9 spam figures are optimistic:
+
+1. The saved parameters (char_wb (2, 5), C=10.0) were chosen by leave-one-video-out over all five videos, i.e. on the same folds that then produce the threshold-selection probabilities.
+2. The thresholds were chosen **and** scored on the same out-of-fold probabilities.
+
+**Unbiased nested estimate.** For each held-out video, parameters (inner leave-one-video-out) and thresholds (inner out-of-fold probabilities, same rule) are chosen on the other four videos only, then applied once to the held-out video:
+
+| Held-out video | Params (inner) | low / high (inner) | Auto-decided | SPAM precision | Spam auto-cleared |
+|---|---|---|---|---|---|
+| Eminem | `char_wb` (2, 5), C=10.0 | 0.31 / 0.59 | 96.2% | 0.975 | 2.5% |
+| KatyPerry | `char_wb` (2, 5), C=10.0 | 0.35 / 0.56 | 94.9% | 0.932 | 1.1% |
+| LMFAO | `char_wb` (2, 5), C=3.0 | 0.41 / 0.59 | 96.8% | 0.995 | 8.5% |
+| Psy | `char` (2, 5), C=10.0 | 0.41 / 0.42 | 99.7% | 0.822 | 2.3% |
+| Shakira | `char_wb` (2, 5), C=10.0 | 0.38 / 0.52 | 97.8% | 0.994 | 8.6% |
+
+| Estimate | Auto-decided | SPAM precision | Spam auto-flagged | Spam auto-cleared |
+|---|---|---|---|---|
+| §9 (in-sample, applied 0.38 / 0.58) | 97.1% | 0.951 | 92.3% | 5.0% |
+| Nested (unseen video) | 97.0% | 0.942 | 92.6% | 4.7% |
+
+**Limitations.**
+- Five videos only, all 2013–15 music videos; thresholds vary by fold (table above), so they are not precise to 0.01.
+- The deployed model is fitted on all five videos; out-of-fold models saw four. Its probabilities may be slightly more confident than those the thresholds were chosen on.
+- Duplicate comments within a video each count in threshold selection (weighted by copies).
+- Modern YouTube spam (scam links, impersonation, bots) is not in this data.
+<!-- SPAMCHECK:END -->

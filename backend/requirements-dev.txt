@@ -1,0 +1,6 @@
+# Development scripts (scripts/train_eval.py, tune_thresholds.py, verify_spam_thresholds.py,
+# threshold_sweep.py): the app's requirements plus pandas and matplotlib (threshold_sweep.py plots).
+# Install into backend/.venv:  backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+-r requirements.txt
+pandas==2.3.3
+matplotlib==3.10.8

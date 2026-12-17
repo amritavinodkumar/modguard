@@ -3,10 +3,14 @@ cryptography==51.0.1
 email-validator==2.4.0
 fastapi==0.168.1
 httpx==0.29.0
+joblib==1.5.3
+numpy==2.4.3
 pydantic==2.14.4
 pydantic-settings==2.16.4
 PyJWT==2.15.1
 pytest==9.2.0
 python-multipart==0.0.34
+scikit-learn==1.8.0
+scipy==1.17.1
 SQLAlchemy==2.1.10
 uvicorn[standard]==0.57.0

@@ -25,6 +25,12 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     analysis_batch_size: int = 20
 
+    # Local ML models (backend/ml/models, gitignored, produced by scripts/train_eval.py) and their
+    # approved decision thresholds (backend/ml/thresholds.json, tracked, written by scripts/tune_thresholds.py)
+    ml_enabled: bool = True
+    ml_models_dir: str = str(BASE_DIR / "ml" / "models")
+    ml_thresholds_path: str = str(BASE_DIR / "ml" / "thresholds.json")
+
     # n8n
     n8n_webhook_url: str = ""
     n8n_webhook_secret: str = ""

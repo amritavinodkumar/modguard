@@ -127,6 +127,12 @@ def detect_language(text: str) -> str:
     return "en"
 
 
+def is_targeted(text: str) -> bool:
+    """True if the comment addresses or refers to a person ("you", "nee", "this guy", ...)."""
+    t = _norm(text or "")
+    return bool(SECOND_PERSON.search(t) or CREATOR_REF.search(t))
+
+
 def _hits(tokens: list[str], text: str, lexicon: set[str]) -> list[str]:
     found = [w for w in tokens if w in lexicon]
     found += [p for p in lexicon if " " in p and p in text]

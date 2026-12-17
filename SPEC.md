@@ -23,7 +23,7 @@ Help a creator review their comments quickly and fairly:
 - **YouTube** via the official Data API v3: list own uploads, read comment threads, hold for review / reject after creator confirmation.
 - **Dataset mode**: upload CSV/JSON comments, or use the synthetic demo account.
 - **Analysis pipeline**: n8n webhook → Gemini → built-in rule analyzer (automatic fallback), plus the creator-preference policy layer.
-- **ML layer (in progress, branch `ml-layer`)**: TF-IDF char n-gram + Logistic Regression classifiers for Tamil/Tanglish offensive, English offensive and spam. See `DATASET_REPORT.md` and `ML_RESULTS.md`.
+- **ML layer**: one combined Tamil/Tanglish/English offensive model and a spam model (TF-IDF char n-grams + Logistic Regression), with a script support check and an uncertain band. See `DATASET_REPORT.md`, `ML_RESULTS.md` and DEBT #19–21.
 - Moderation Centre, History (audit trail), Intelligence (repeated-harassment patterns), Preferences.
 
 ### Future work
@@ -35,12 +35,20 @@ Help a creator review their comments quickly and fairly:
 
 ```
 Comments (YouTube API | dataset upload | demo)
-  → analyzer: n8n → Gemini → rule analyzer (fallback)   [ML models to be added here]
+  → 1. rules: threats, hate terms, sexual content decided here
+  → 2. script support check: letters outside Tamil/Latin → human review
+        (emoji/number-only comments: rules + spam model only)
+  → 3. combined offensive ML + spam ML: confident bands decide
+  → 4. Gemini (via n8n if configured), uncertain band only
+  → 5. human review if Gemini is missing or fails
   → preference policy (blocked terms, sensitivity)
-  → recommendation + explanation
+  → recommendation + explanation + deciding engine + confidence
   → creator confirms → YouTube moderation API (or local status for dataset/demo)
   → audit log (SQLite)
 ```
+
+Without the ML model files the previous order is used: n8n → Gemini → rule analyzer.
+Thresholds are tuned on dev data only (ML_RESULTS.md §9) and stored in `backend/ml/thresholds.json` (tracked).
 
 Rules that apply to every engine:
 - Negative or critical ≠ harassment.

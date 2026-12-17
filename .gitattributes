@@ -1,0 +1,8 @@
+# Frozen evaluation inputs (data/processed/eval_freeze.json fingerprints their exact bytes):
+# check them out with the line endings they were fingerprinted with, on every platform.
+backend/app/services/analyzer.py text eol=crlf
+backend/app/services/heuristic.py text eol=crlf
+backend/app/services/ml_models.py text eol=crlf
+backend/app/services/script_check.py text eol=lf
+backend/ml/text.py text eol=lf
+backend/ml/thresholds.json text eol=crlf

@@ -1,0 +1,187 @@
+{
+  "created": "2026-12-17",
+  "method": "Offensive rule (fixed before the sweep in threshold_sweep.py; approved 2026-12-16):\n    maximise the share of dev comments auto-decided (pooled Tamil + English dev), subject to,\n    separately for Tamil/Tanglish dev AND English dev:\n      - OFFENSIVE precision of auto-flagged comments (p >= high)       >= 0.80\n      - offensive comments with p <= low, divided by ALL genuinely\n        offensive comments in that language's dev set                  <= 10%\n    Ties: lower pooled wrongly-cleared share, then higher pooled precision.\n    If no pair meets both limits for both languages, nothing is written.\nSpam rule (unchanged; one pool of held-out predictions):\n    high = smallest threshold whose precision for SPAM >= 0.95\n    low  = largest threshold (< high) that auto-clears at most 5% of spam\nEverything between low and high is the uncertain band (Gemini, else human review).",
+  "offensive": {
+    "model": "combined_offensive",
+    "low": 0.16,
+    "high": 0.87,
+    "targets": {
+      "precision": 0.8,
+      "max_missed": 0.1,
+      "positive": "OFFENSIVE",
+      "negative": "NOT_OFFENSIVE"
+    },
+    "rule": "max pooled auto-decided s.t. per-language precision >= 0.80 and wrongly cleared <= 10% (Tamil/Tanglish and English separately)",
+    "previous": {
+      "low": 0.17,
+      "high": 0.87,
+      "replaced": "2026-12-16",
+      "reason": "pooled rule; cleared 10.5% of English dev offensive comments"
+    },
+    "dev": {
+      "n": 5541,
+      "auto_decided": 3215,
+      "uncertain": 2326,
+      "uncertain_share": 0.41977982313661794,
+      "per_class": {
+        "NOT_OFFENSIVE": {
+          "precision": 0.9503491078355314,
+          "recall": 0.952195880295375,
+          "f1-score": 0.9512715977480101,
+          "support": 2573.0
+        },
+        "OFFENSIVE": {
+          "precision": 0.8069073783359497,
+          "recall": 0.8006230529595015,
+          "f1-score": 0.8037529319781079,
+          "support": 642.0
+        }
+      },
+      "macro_f1": 0.877512264863059,
+      "confusion": [
+        [
+          2450,
+          123
+        ],
+        [
+          128,
+          514
+        ]
+      ],
+      "positives": {
+        "total": 1463,
+        "auto_flagged": 514,
+        "uncertain": 821,
+        "auto_cleared": 128
+      }
+    },
+    "dev_by_language": {
+      "English": {
+        "n": 1325,
+        "auto_decided": 519,
+        "uncertain": 806,
+        "uncertain_share": 0.6083018867924528,
+        "per_class": {
+          "NOT_OFFENSIVE": {
+            "precision": 0.8888888888888888,
+            "recall": 0.9122807017543859,
+            "f1-score": 0.9004329004329005,
+            "support": 342.0
+          },
+          "OFFENSIVE": {
+            "precision": 0.8214285714285714,
+            "recall": 0.7796610169491526,
+            "f1-score": 0.8,
+            "support": 177.0
+          }
+        },
+        "macro_f1": 0.8502164502164502,
+        "confusion": [
+          [
+            312,
+            30
+          ],
+          [
+            39,
+            138
+          ]
+        ],
+        "positives": {
+          "total": 440,
+          "auto_flagged": 138,
+          "uncertain": 263,
+          "auto_cleared": 39
+        }
+      },
+      "Tamil/Tanglish": {
+        "n": 4216,
+        "auto_decided": 2696,
+        "uncertain": 1520,
+        "uncertain_share": 0.3605313092979127,
+        "per_class": {
+          "NOT_OFFENSIVE": {
+            "precision": 0.960035922766053,
+            "recall": 0.9583146571044374,
+            "f1-score": 0.9591745177209511,
+            "support": 2231.0
+          },
+          "OFFENSIVE": {
+            "precision": 0.8017057569296375,
+            "recall": 0.8086021505376344,
+            "f1-score": 0.8051391862955032,
+            "support": 465.0
+          }
+        },
+        "macro_f1": 0.8821568520082271,
+        "confusion": [
+          [
+            2138,
+            93
+          ],
+          [
+            89,
+            376
+          ]
+        ],
+        "positives": {
+          "total": 1023,
+          "auto_flagged": 376,
+          "uncertain": 558,
+          "auto_cleared": 89
+        }
+      }
+    }
+  },
+  "spam": {
+    "model": "spam",
+    "low": 0.38,
+    "high": 0.58,
+    "targets": {
+      "precision": 0.95,
+      "max_missed": 0.05,
+      "positive": "SPAM",
+      "negative": "NOT_SPAM"
+    },
+    "dev": {
+      "n": 1953,
+      "auto_decided": 1896,
+      "uncertain": 57,
+      "uncertain_share": 0.029185867895545316,
+      "per_class": {
+        "NOT_SPAM": {
+          "precision": 0.9457700650759219,
+          "recall": 0.9478260869565217,
+          "f1-score": 0.9467969598262758,
+          "support": 920.0
+        },
+        "SPAM": {
+          "precision": 0.9507186858316222,
+          "recall": 0.9487704918032787,
+          "f1-score": 0.9497435897435897,
+          "support": 976.0
+        }
+      },
+      "macro_f1": 0.9482702747849328,
+      "confusion": [
+        [
+          872,
+          48
+        ],
+        [
+          50,
+          926
+        ]
+      ],
+      "positives": {
+        "total": 1003,
+        "auto_flagged": 926,
+        "uncertain": 27,
+        "auto_cleared": 50
+      }
+    }
+  },
+  "model_sha256": {
+    "combined_offensive": "a98289fe5030158bbe559725645beeb4f0cf38cb84f6c03a628d2777458369f4",
+    "spam": "241c8fe2cdeda72a4e659c694aab3c0adb2495a41598b2bfd2c179580326ef92"
+  }
+}
