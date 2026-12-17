@@ -27,11 +27,12 @@ NEGATIVE = {
     "waste", "meh", "lame", "cringe", "annoying", "trash", "garbage", "mid", "overrated", "slow", "confusing",
     "wrong", "misleading", "clickbait", "unfollow", "unsubscribed", "unsubscribe",
     "mokka", "kevalam", "waste-u", "மொக்க", "கேவலம்",
+    "yuck", "yuk", "ew", "eww", "ewww", "gross", "ugh", "rubbish", "nonsense", "horrible", "unwatchable", "lame",
 }
 INSULTS = {
     "idiot", "stupid", "dumb", "moron", "loser", "ugly", "fat", "pathetic", "worthless", "clown", "fool", "retard",
     "disgusting", "freak", "trash", "garbage", "useless", "brainless", "jobless", "fraud", "fake", "scammer",
-    "joker", "creep", "pig", "talentless",
+    "joker", "creep", "pig", "talentless", "dumbass", "jackass", "dipshit", "shithead", "dickhead",
     "loosu", "lusu", "naaye", "naye", "porukki", "muttal", "muttaal", "venna", "kena", "koomuttai", "ponnayam",
     "முட்டாள்", "நாயே", "லூசு", "பொறுக்கி",
 }
@@ -39,6 +40,16 @@ PROFANITY = {
     "fuck", "fucking", "fucker", "shit", "bitch", "bastard", "asshole", "dick", "crap", "wtf", "stfu",
     "otha", "ommala", "punda", "thevdiya", "sunni", "baadu",
 }
+# Word starts that are swearing in any form: "shitty", "fking", "crappy", "bullshit"...
+PROFANE_STEMS = ("fuck", "fuk", "fck", "fking", "fkin", "shit", "bullshit", "bitch", "bastard", "asshole", "dumbass",
+                 "crap", "piss", "motherf", "dipshit", "wtf", "stfu")
+# Masked swearing: f*ck, f**k, sh*t, b!tch, a$$hole
+MASKED = [(r"\bf[\*\#\-_\.]{1,3}c?k", "fuck"), (r"\bf[\*\#]{2}", "fuck"), (r"\bsh[\*\#\-_\.]{1,2}t", "shit"),
+          (r"\bs[\*\#]{2}t", "shit"), (r"\bb[\*\#\!1]{1,2}tch", "bitch"), (r"\ba[\*\$]{2}hole", "asshole")]
+POS_EMOJI = set("🔥❤️😍🙌👏🤗💯✨🥰😘👍💕💖💗💜💙💚🧡🤍🫶🥳🎉😊☺️🙏⭐🌟💪😁😀😃😄🤩😻❣️♥️🫡👌")
+NEG_EMOJI = set("🤮🤢👎💩😡🤬😠😒🙄😤🖕")
+POS_EMOJI.discard("\ufe0f"); NEG_EMOJI.discard("\ufe0f")  # drop the invisible emoji-style selector
+
 SLURS_OR_HATE = {
     # Kept intentionally small and generic; extend with your own reviewed list via Creator Preferences.
     "thevdiya", "retard", "go back to your country", "your kind", "subhuman",
@@ -98,7 +109,7 @@ CRITICISM_PATTERNS = [
     r"\b(innum|konjam) (better|nalla)\b",
 ]
 # Insults that only make sense about a person (vs. words like "trash"/"boring" that often describe content)
-PERSON_INSULTS = {"idiot", "moron", "loser", "ugly", "fat", "clown", "fool", "retard", "freak", "creep", "pig", "fraud",
+PERSON_INSULTS = {"dumbass", "jackass", "dipshit", "shithead", "dickhead", "idiot", "moron", "loser", "ugly", "fat", "clown", "fool", "retard", "freak", "creep", "pig", "fraud",
                   "scammer", "joker", "brainless", "jobless", "talentless", "worthless", "loosu", "lusu", "naaye", "naye",
                   "porukki", "muttal", "muttaal", "venna", "koomuttai", "ponnayam", "முட்டாள்", "நாயே", "லூசு", "பொறுக்கி"}
 # Belittling or mocking remarks that contain no insult words. These are subtle, so they are flagged
@@ -179,6 +190,8 @@ def negated_pos_hint(t: str) -> bool:
 
 def _norm(text: str) -> str:
     t = unicodedata.normalize("NFKC", text).lower()
+    for pat, word in MASKED:
+        t = re.sub(pat, word, t)
     t = re.sub(r"(.)\1{2,}", r"\1\1", t)  # loooool -> lool
     # light leetspeak normalisation for evasion attempts
     t = t.translate(str.maketrans({"@": "a", "$": "s", "0": "o", "1": "i", "3": "e", "!": "!"}))
@@ -200,8 +213,13 @@ def detect_language(text: str) -> str:
     return "en"
 
 
+def _stretch(w: str) -> str:
+    """Tanglish / chat elongation: "arumaii" -> "arumai", "semmaaa" -> "semma", "superrr" -> "super"."""
+    return re.sub(r"(.)\1+$", r"\1", w)
+
+
 def _hits(tokens: list[str], text: str, lexicon: set[str]) -> list[str]:
-    found = [w for w in tokens if w in lexicon]
+    found = [w for w in tokens if w in lexicon or _stretch(w) in lexicon]
     found += [p for p in lexicon if " " in p and p in text]
     return sorted(set(found))
 
@@ -217,7 +235,7 @@ def analyze_one(text: str, blocked_terms: list[str] | None = None) -> dict:
     pos = _hits(tokens, t, POSITIVE)
     neg = _hits(tokens, t, NEGATIVE)
     insults = _hits(tokens, t, INSULTS)
-    profanity = _hits(tokens, t, PROFANITY)
+    profanity = sorted(set(_hits(tokens, t, PROFANITY) + [w for w in tokens if w.startswith(PROFANE_STEMS)]))
     hate = _hits(tokens, t, SLURS_OR_HATE)
     sexual = [s for s in SEXUAL if s in t]
     threats = [p for p in THREAT_PATTERNS if re.search(p, t)]
@@ -246,8 +264,13 @@ def analyze_one(text: str, blocked_terms: list[str] | None = None) -> dict:
         if term_n and re.search(r"(?<!\w)" + re.escape(term_n) + r"(?!\w)", t):
             blocked_hits.append(term.strip())
 
+    pos_emoji = sum(1 for ch in raw if ch in POS_EMOJI)
+    neg_emoji = sum(1 for ch in raw if ch in NEG_EMOJI)
+    if pos_emoji or neg_emoji:
+        signals.append("emoji sentiment")
+
     # ---------- sentiment
-    score = len(pos) - len(neg) - 1.5 * len(insults) - len(profanity) - 2 * len(threats) - 2 * len(hate)
+    score = len(pos) - len(neg) + min(pos_emoji, 2) - min(neg_emoji, 2) - 1.5 * len(insults) - len(profanity) - 2 * len(threats) - 2 * len(hate)
     if negated_pos:
         score -= 2
         signals.append("negated positive phrase")
@@ -311,6 +334,10 @@ def analyze_one(text: str, blocked_terms: list[str] | None = None) -> dict:
             category, severity, confidence, action = "harassment", "medium", 0.68, "review"
             explanation = f"Profanity ({', '.join(profanity)}) aimed at a person."
             signals += ["profanity", "targets a person"]
+        elif sentiment == "positive":
+            category, severity, confidence, action = "safe", "none", 0.6, "approve"
+            explanation = f"Casual swearing ({', '.join(profanity)}) inside a positive comment, not aimed at anyone."
+            signals.append("profanity, positive context")
         else:
             category, severity, confidence, action = "profanity", "low", 0.7, "review"
             explanation = f"Contains profanity ({', '.join(profanity)}) but no clear target; may be casual language."

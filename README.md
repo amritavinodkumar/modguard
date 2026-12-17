@@ -127,7 +127,7 @@ All secrets live in `backend/.env`. The frontend never receives API keys or OAut
 2. In `backend/.env`, set `GEMINI_API_KEY=...`. Optionally set `GEMINI_MODEL` (default `gemini-flash-latest`, which always points to the current Flash model).
 3. Restart the backend. **Settings → Integrations** should now show *Gemini API* as active.
 
-Comments are sent in batches of `ANALYSIS_BATCH_SIZE`, with a JSON response schema. If a request fails, that batch falls back to the rule-based analyzer, and the UI shows a warning.
+Comments are sent in batches of up to 10 (3 at a time). A slow or failed request is retried in smaller pieces; if a batch still fails, only its comments use the rule-based analyzer, and the warning says how many. Batches use `ANALYSIS_BATCH_SIZE`, with a JSON response schema. If a request fails, that batch falls back to the rule-based analyzer, and the UI shows a warning.
 
 ---
 
@@ -254,7 +254,7 @@ Email/username + password sign-in works for everyone as soon as the site is onli
 ---
 
 ## Limitations and honesty notes
-* **The fallback analyzer is rule-based.** It is transparent (it lists its signals). It now recognises sarcasm, jokes, backhanded compliments and indirect put-downs written in plain English, checked against 87 hand-written tricky examples in `backend/tests/tricky_cases.py`. On the second batch of 30, written before its rules were tuned, it first scored 21/30 with no friendly comment flagged as harassment; it now passes all 87. These are developer-written examples, **not a measured accuracy on real comments**. Rules cannot understand context the way Gemini can, so use Gemini for real moderation.
+* **The fallback analyzer is rule-based.** It is transparent (it lists its signals). It now recognises sarcasm, jokes, backhanded compliments and indirect put-downs written in plain English, checked against 103 hand-written tricky examples in `backend/tests/tricky_cases.py` (including masked swearing like `f*ck`, emoji-only comments and Tanglish elongations like `arumaii`). On the second batch of 30, written before its rules were tuned, it first scored 21/30 with no friendly comment flagged as harassment; it now passes all 103. These are developer-written examples, **not a measured accuracy on real comments**. Rules cannot understand context the way Gemini can, so use Gemini for real moderation.
 * **The Gemini prompt** spells out sarcasm, jokes, backhanded compliments and indirect harm with examples, and includes each comment's post title. It has not been evaluated on a labelled dataset.
 * **Tamil and Tanglish support** is a small hand-built lexicon plus Gemini's multilingual ability. It has not been evaluated for accuracy.
 * **Instagram and YouTube OAuth, fetching and moderation** are implemented against the official API documentation but **untested with real credentials**. Expect small fixes during first real use, such as API version or field changes.

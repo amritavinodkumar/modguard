@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import logging
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 import httpx
@@ -166,39 +168,97 @@ def _gemini_call(client: httpx.Client, model: str, payload: dict) -> str:
     return cands[0]["content"]["parts"][0]["text"]
 
 
-def _run_gemini(items: list[dict], context: str) -> dict[str, dict]:
+GEMINI_TIMEOUT = 120      # seconds per request; a thinking model can take a while on a full batch
+GEMINI_MAX_BATCH = 10     # small batches answer faster and a failure costs fewer comments
+GEMINI_PARALLEL = 3       # batches sent at the same time (stays inside the free tier's per-minute limit)
+TRANSIENT = (httpx.TimeoutException, httpx.TransportError)
+RATE_LIMIT_WAIT = 8      # seconds to back off after a 429 before retrying
+
+
+def _gemini_payload(batch: list[dict], context: str, thinking: bool) -> dict:
+    gen = {"temperature": 0.1, "responseMimeType": "application/json", "responseSchema": GEMINI_SCHEMA}
+    if thinking:
+        # Enough reasoning to read sarcasm and indirect put-downs, without the long waits that caused timeouts
+        gen["thinkingConfig"] = {"thinkingBudget": 1024}
+    return {
+        "contents": [{"role": "user", "parts": [{"text": GEMINI_PROMPT.format(
+            context=context,
+            comments=json.dumps([{"id": b["id"], "text": b["text"], **({"post": b["post"]} if b.get("post") else {})}
+                                 for b in batch], ensure_ascii=False))}]}],
+        "safetySettings": SAFETY_OFF,
+        "generationConfig": gen,
+    }
+
+
+class _Model:
+    """The model name shared by all batches; switches once to the fallback alias if the configured one is gone."""
+    def __init__(self):
+        self.name = settings.gemini_model or FALLBACK_MODEL
+        self.thinking = True
+
+
+def _gemini_batch(client: httpx.Client, model: _Model, batch: list[dict], context: str, depth: int = 0) -> dict[str, dict]:
+    """Classify one batch. Slow or flaky requests are retried, splitting the batch in half so one stubborn
+    request never costs more than a few comments."""
+    try:
+        try:
+            text = _gemini_call(client, model.name, _gemini_payload(batch, context, model.thinking))
+        except GeminiError as e:
+            msg = str(e)
+            if msg == "404" and model.name != FALLBACK_MODEL:
+                log.warning("Gemini model %s not found; using %s. Set GEMINI_MODEL to silence this.", model.name, FALLBACK_MODEL)
+                model.name = FALLBACK_MODEL
+                text = _gemini_call(client, model.name, _gemini_payload(batch, context, model.thinking))
+            elif msg == "404":
+                raise GeminiError(_gemini_hint(404, "NOT_FOUND", "", model.name))
+            elif model.thinking and "thinking" in msg.lower():
+                model.thinking = False  # model without a thinking budget setting
+                text = _gemini_call(client, model.name, _gemini_payload(batch, context, False))
+            else:
+                raise
+        rows = json.loads(text)
+        out = {str(r.get("id")): r for r in rows if isinstance(r, dict)}
+        missing = [b for b in batch if b["id"] not in out]
+        if missing and len(missing) < len(batch) and depth < 3:  # model skipped a few: ask again for just those
+            out.update(_gemini_batch(client, model, missing, context, depth + 1))
+        return out
+    except (*TRANSIENT, json.JSONDecodeError, GeminiError) as e:
+        retryable = isinstance(e, (TRANSIENT, json.JSONDecodeError)) or any(
+            k in str(e) for k in ("service error", "rate limit", "MAX_TOKENS", "empty response", "malformed"))
+        if not retryable or depth >= 3:
+            raise
+        if isinstance(e, GeminiError) and "rate limit" in str(e):
+            time.sleep(RATE_LIMIT_WAIT)
+        if len(batch) > 1:
+            mid = len(batch) // 2
+            return {**_gemini_batch(client, model, batch[:mid], context, depth + 1),
+                    **_gemini_batch(client, model, batch[mid:], context, depth + 1)}
+        return _gemini_batch(client, model, batch, context, depth + 1)
+
+
+def _run_gemini(items: list[dict], context: str) -> tuple[dict[str, dict], list[str]]:
+    """Returns (results by id, error messages). Each batch succeeds or fails on its own, so a single slow
+    request no longer sends every comment to the rule-based fallback."""
+    size = max(1, min(settings.analysis_batch_size, GEMINI_MAX_BATCH))
+    batches = [items[i:i + size] for i in range(0, len(items), size)]
+    model = _Model()
     results: dict[str, dict] = {}
-    size = max(1, settings.analysis_batch_size)
-    model = settings.gemini_model
-    with httpx.Client(timeout=90) as client:
-        for i in range(0, len(items), size):
-            batch = items[i:i + size]
-            payload = {
-                "contents": [{"role": "user", "parts": [{"text": GEMINI_PROMPT.format(
-                    context=context,
-                    comments=json.dumps([{"id": b["id"], "text": b["text"], **({"post": b["post"]} if b.get("post") else {})}
-                                        for b in batch], ensure_ascii=False))}]}],
-                "safetySettings": SAFETY_OFF,
-                "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json",
-                                     "responseSchema": GEMINI_SCHEMA},
-            }
+    errors: list[str] = []
+
+    def work(batch):
+        with httpx.Client(timeout=httpx.Timeout(GEMINI_TIMEOUT, connect=15)) as client:
+            return _gemini_batch(client, model, batch, context)
+
+    with ThreadPoolExecutor(max_workers=min(GEMINI_PARALLEL, len(batches) or 1)) as pool:
+        futures = [pool.submit(work, b) for b in batches]
+        for fut in futures:
             try:
-                text = _gemini_call(client, model, payload)
-            except GeminiError as e:
-                if str(e) != "404":
-                    raise
-                if model == FALLBACK_MODEL:
-                    raise GeminiError(_gemini_hint(404, "NOT_FOUND", "", model))
-                log.warning("Gemini model %s not found; retrying with %s. Set GEMINI_MODEL to silence this.", model, FALLBACK_MODEL)
-                model = FALLBACK_MODEL
-                text = _gemini_call(client, model, payload)
-            try:
-                rows = json.loads(text)
-            except json.JSONDecodeError:
-                raise GeminiError("Gemini returned malformed JSON.")
-            for row in rows:
-                results[str(row.get("id"))] = row
-    return results
+                results.update(fut.result())
+            except Exception as exc:  # noqa: BLE001
+                reason = str(exc) if isinstance(exc, GeminiError) else f"{type(exc).__name__}: {exc}"[:200]
+                errors.append(reason)
+                log.warning("gemini batch failed: %s", reason)
+    return results, errors
 
 
 def _run_n8n(items: list[dict], context: str) -> dict[str, dict]:
@@ -307,13 +367,13 @@ def analyze_batch(items: list[dict], prefs=None) -> tuple[dict[str, dict], str, 
             warnings.append(f"n8n unavailable ({type(exc).__name__}); falling back.")
             log.warning("n8n failed: %s", exc)
     if not raw and settings.gemini_api_key:
-        try:
-            raw = _run_gemini(items, context)
+        raw, errors = _run_gemini(items, context)
+        if raw:
             engine = "gemini"
-        except Exception as exc:  # noqa: BLE001
-            reason = str(exc) if isinstance(exc, GeminiError) else f"{type(exc).__name__}: {exc}"[:200]
-            warnings.append(f"Gemini failed: {reason} Used the demo analyzer instead.")
-            log.warning("gemini failed: %s", exc)
+        if errors:
+            missed = sum(1 for it in items if it["id"] not in raw)
+            warnings.append(f"Gemini could not analyse {missed} of {len(items)} comment(s) ({errors[0]}). "
+                            "Built-in rules were used for those; re-analyse later to retry them with Gemini.")
 
     out: dict[str, dict] = {}
     for it in items:
