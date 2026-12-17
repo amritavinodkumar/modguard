@@ -1,0 +1,4 @@
+# Evaluation-only requirements (scripts/eval_run.py and friends): the app's requirements plus pandas.
+# Install into backend/.venv:  backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-eval.txt
+-r requirements.txt
+pandas==2.3.3

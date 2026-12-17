@@ -6,3 +6,5 @@ backend/app/services/ml_models.py text eol=crlf
 backend/app/services/script_check.py text eol=lf
 backend/ml/text.py text eol=lf
 backend/ml/thresholds.json text eol=crlf
+docs/gemini_alone_prompt.txt text eol=lf
+scripts/eval_run.py text eol=lf
