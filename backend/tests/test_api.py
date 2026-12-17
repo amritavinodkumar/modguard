@@ -219,3 +219,51 @@ def test_instagram_unified_login_connect_sync_and_moderate(monkeypatch):
     assert r["succeeded"][0]["execution"] == "platform"
     hide = [x for x in seen if x[0] == "POST"][-1]
     assert hide[2]["hide"] == "true" and hide[1].startswith("/v27.0/ig")
+
+
+def test_connecting_moves_platform_account_between_modguard_users(monkeypatch):
+    """A channel linked to an older MODGUARD account moves (with its comments) to the account that connects it."""
+    from urllib.parse import parse_qs, urlparse
+
+    from app.config import get_settings
+    from app.routers import oauth
+
+    from sqlalchemy import delete
+
+    from app import models
+    from app.database import SessionLocal
+    with SessionLocal() as db:  # earlier tests link the same fake channel; start from one real-world-like link
+        for m in (models.ModerationAction, models.Comment, models.Post, models.ConnectedAccount):
+            db.execute(delete(m).where(m.platform == "youtube") if m is models.ConnectedAccount else delete(m).where(m.source == "youtube"))
+        db.commit()
+    h_old, fake = connect_youtube("first@example.com", monkeypatch)
+    assert c.post("/api/accounts/sync", headers=h_old).json()["new"] == 6
+
+    class FakeGoogle(FakeYouTube):
+        def authorize_url(self, state, challenge):
+            return f"https://accounts.google.com/o/oauth2/v2/auth?state={state}"
+
+        def exchange_code(self, code, verifier):
+            return {"access_token": "tok2", "refresh_token": "rt", "expires_at": None, "scopes": "youtube.force-ssl"}
+
+        def userinfo(self, tok):
+            return {"email": "first@example.com"}
+
+        def channel(self, tok):
+            return {"id": "UC1", "uploads": "UU1", "title": "Test channel", "custom_url": "@test", "thumbnail": "",
+                    "subscribers": 1, "video_count": 1}
+
+    monkeypatch.setattr(oauth, "youtube", FakeGoogle())
+    s = get_settings()
+    monkeypatch.setattr(s, "google_client_id", "id")
+    monkeypatch.setattr(s, "google_client_secret", "secret")
+
+    h_new = register("second@example.com")
+    url = c.get("/api/oauth/youtube/start?purpose=connect", headers=h_new).json()["authorize_url"]
+    state = parse_qs(urlparse(url).query)["state"][0]
+    r = c.get(f"/api/oauth/youtube/callback?code=x&state={state}", follow_redirects=False)
+    assert "connected=youtube" in r.headers["location"], r.headers["location"]
+    assert [a["platform"] for a in c.get("/api/accounts", headers=h_new).json()["accounts"]] == ["youtube"]
+    assert c.get("/api/accounts", headers=h_old).json()["accounts"] == []
+    assert c.get("/api/comments", headers=h_new).json()["total"] == 6
+    assert c.get("/api/comments", headers=h_old).json()["total"] == 0

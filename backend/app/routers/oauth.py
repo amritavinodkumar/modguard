@@ -6,7 +6,8 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import models
@@ -60,6 +61,17 @@ def start(platform: str, purpose: str = Query("login", pattern="^(login|connect)
 
 def _front(path: str, **params) -> RedirectResponse:
     return RedirectResponse(f"{settings.frontend_url}{path}?{urlencode(params)}", status_code=302)
+
+
+def _move_platform_data(db: Session, platform: str, from_user: int, to_user: int) -> None:
+    """Re-home one platform's posts, comments and moderation history. Skipped (kept with the old account)
+    if the new account already holds overlapping copies of the same posts."""
+    try:
+        with db.begin_nested():
+            for model in (models.Post, models.Comment, models.ModerationAction):
+                db.execute(update(model).where(model.user_id == from_user, model.source == platform).values(user_id=to_user))
+    except IntegrityError:
+        pass
 
 
 @router.get("/{platform}/callback")
@@ -118,11 +130,18 @@ def callback(platform: str, code: str | None = None, state: str | None = None, e
         return _front("/login", oauth_error="Account not found", platform=platform)
 
     # Prevent the same platform account being linked to two MODGUARD users
-    other = db.scalar(select(models.ConnectedAccount).where(models.ConnectedAccount.platform == platform,
-                                                            models.ConnectedAccount.external_id == info["external_id"],
-                                                            models.ConnectedAccount.user_id != user.id))
-    if other:
-        return _front(fail_path, oauth_error="This account is already connected to another MODGUARD user.", platform=platform)
+    others = db.scalars(select(models.ConnectedAccount).where(models.ConnectedAccount.platform == platform,
+                                                              models.ConnectedAccount.external_id == info["external_id"],
+                                                              models.ConnectedAccount.user_id != user.id)).all()
+    if others:
+        if st.purpose != "connect":
+            return _front(fail_path, oauth_error="This account is already connected to another MODGUARD user.", platform=platform)
+        # The person just proved they own this platform account by signing in to it, so the connection
+        # (and the comments MODGUARD synced for it) moves to the MODGUARD account they are using now.
+        for other in others:
+            _move_platform_data(db, platform, other.user_id, user.id)
+            db.delete(other)
+        db.commit()
 
     acct = db.scalar(select(models.ConnectedAccount).where(models.ConnectedAccount.user_id == user.id,
                                                            models.ConnectedAccount.platform == platform))
