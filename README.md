@@ -124,7 +124,7 @@ All secrets live in `backend/.env`. The frontend never receives API keys or OAut
 
 ## Gemini setup
 1. Create an API key at https://aistudio.google.com/app/apikey.
-2. In `backend/.env`, set `GEMINI_API_KEY=...`. Optionally set `GEMINI_MODEL` (default `gemini-2.5-flash`).
+2. In `backend/.env`, set `GEMINI_API_KEY=...`. Optionally set `GEMINI_MODEL` (default `gemini-3.5-flash-lite`).
 3. Restart the backend. **Settings → Integrations** should now show *Gemini API* as active.
 
 Comments are sent in batches of `ANALYSIS_BATCH_SIZE`, with a JSON response schema. If a request fails, that batch falls back to the demo analyzer, and the UI shows a warning.

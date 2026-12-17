@@ -22,7 +22,7 @@ class Settings(BaseSettings):
 
     # AI
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     analysis_batch_size: int = 20
 
     # Local ML models (backend/ml/models, gitignored, produced by scripts/train_eval.py) and their
