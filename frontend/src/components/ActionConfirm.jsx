@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { Modal, Spinner } from './ui'
-import { ACTION_LABEL } from '../lib/format'
+import { ACTION_LABEL, handle } from '../lib/format'
 import { api } from '../lib/api'
 import { useToast } from './Toast'
 
@@ -43,7 +43,7 @@ export default function ActionConfirm({ pending, onClose, onDone }) {
         </div>
       )}
       <ul className="mt-3 max-h-48 space-y-1.5 overflow-y-auto">
-        {comments.slice(0, 20).map((c) => <li key={c.id} className="truncate rounded-md bg-ink-850 px-3 py-1.5 text-xs text-mist-300"><span className="text-mist-500">@{c.author_name}</span> {c.text}</li>)}
+        {comments.slice(0, 20).map((c) => <li key={c.id} className="truncate rounded-md bg-ink-850 px-3 py-1.5 text-xs text-mist-300"><span className="text-mist-500">{handle(c.author_name)}</span> {c.text}</li>)}
         {comments.length > 20 && <li className="text-xs text-mist-500">+ {comments.length - 20} more</li>}
       </ul>
     </Modal>

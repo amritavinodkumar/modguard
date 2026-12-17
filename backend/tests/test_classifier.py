@@ -20,6 +20,11 @@ from app.services.heuristic import analyze_one
     ("nee oru loosu da", "harassment"),
     ("அருமை", "safe"),
     ("Audio is too quiet, please fix the mic next time", "criticism"),
+    # subtle put-downs seen on a real channel
+    ("We all know why nobody picked you.", "harassment"),
+    ("Let this kid go school first", "harassment"),
+    ("Unakku idhuve periya achievement ah?", "harassment"),
+    ("Hello", "safe"),
 ])
 def test_categories(text, category):
     assert analyze_one(text)["category"] == category

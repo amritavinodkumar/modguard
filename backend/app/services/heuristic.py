@@ -90,6 +90,24 @@ CRITICISM_PATTERNS = [
 PERSON_INSULTS = {"idiot", "moron", "loser", "ugly", "fat", "clown", "fool", "retard", "freak", "creep", "pig", "fraud",
                   "scammer", "joker", "brainless", "jobless", "talentless", "worthless", "loosu", "lusu", "naaye", "naye",
                   "porukki", "muttal", "muttaal", "venna", "koomuttai", "ponnayam", "முட்டாள்", "நாயே", "லூசு", "பொறுக்கி"}
+# Belittling or mocking remarks that contain no insult words. These are subtle, so they are flagged
+# as low-severity harassment for human review rather than hidden automatically.
+BELITTLING_PATTERNS = [
+    r"\bnobody (likes|cares about|cares|picked|chose|wants|asked|watches|listens to)\b",
+    r"\b(we all|everyone|everybody) knows? (why|what you)\b",
+    r"\blet (this|that|the) (kid|child|baby|boy|girl) go (to )?school\b",
+    r"\b(go|get) back to (school|the kitchen|your country)\b|\bgo to school first\b",
+    r"\b(this|that) (kid|clown|guy|girl) (again|thinks|really thinks)\b",
+    r"\bget a (life|job|real job)\b",
+    r"\b(no wonder|that'?s why) (no ?one|nobody|you)\b",
+    r"\bwho (even )?asked\b",
+    r"\bstick to your day job\b|\bquit (youtube|instagram|posting)\b",
+    r"\b(you|u) (will never|'ll never|can never) (make it|be anything|succeed)\b",
+    # Tanglish mockery: "unakku idhuve periya achievement ah?" (is this a big achievement for you?)
+    r"\bperiya (achievement|aal|alu|scene|hero|heroine)\b",
+    r"\b(unakku|unaku) (idhu|idhuve|ithu|ithuve)\b",
+    r"\b(ivalo|ivlo) (thaan|than) (unakku|unaku|un)\b",
+]
 SECOND_PERSON = re.compile(r"\b(you|your|you're|youre|ur|u|yourself|thou|nee|nii|unaku|unakku|un|ni|neenga|நீ|உன்|உனக்கு)\b")
 CREATOR_REF = re.compile(r"\b(this (guy|girl|woman|man|creator|youtuber|influencer)|she|he|her|him)\b")
 
@@ -153,6 +171,7 @@ def analyze_one(text: str, blocked_terms: list[str] | None = None) -> dict:
     sarcasm = [p for p in SARCASM_PATTERNS if re.search(p, t)]
     joke = any(re.search(p, t) for p in JOKE_MARKERS)
     criticism = [p for p in CRITICISM_PATTERNS if re.search(p, t)]
+    belittling = [p for p in BELITTLING_PATTERNS if re.search(p, t)]
     if not criticism and ASPECT.search(t) and (neg or negated_pos_hint(t)):
         criticism = ["aspect + negative"]
     targeted = bool(SECOND_PERSON.search(t) or CREATOR_REF.search(t))
@@ -195,6 +214,12 @@ def analyze_one(text: str, blocked_terms: list[str] | None = None) -> dict:
         explanation = (f"Personal attack: insulting terms ({', '.join(insults)}) directed at a person rather than the content."
                        + ("" if targeted else " The target is implied (no 'you'), so confidence is lower."))
         signals += ["insult term", "targets a person" if targeted else "person-directed insult"]
+    elif belittling:
+        category, severity, confidence, action = "harassment", "low", 0.58, "review"
+        explanation = ("Belittling or mocking remark aimed at the creator, without explicit insult words. "
+                       "Subtle cases like this need human judgement.")
+        signals.append("belittling / mocking pattern")
+        sentiment = "negative"
     elif sexual:
         category, severity, confidence, action = "sexual", "medium", 0.7, "hide"
         explanation = "Unsolicited sexual content."
@@ -237,8 +262,9 @@ def analyze_one(text: str, blocked_terms: list[str] | None = None) -> dict:
         category, severity, confidence, action = "safe", "none", 0.75, "approve"
         explanation = "Positive or supportive comment."
     else:
-        category, severity, confidence, action = "safe", "none", 0.6, "approve"
-        explanation = "No harmful signals detected."
+        category, severity, confidence, action = "safe", "none", 0.5, "approve"
+        explanation = ("No harmful signals found by the rule-based demo analyzer. It cannot understand context, "
+                       "so subtle digs may be missed. Configure Gemini for context-aware analysis.")
 
     if spam and category not in {"spam", "safe", "negative_opinion"}:
         signals.append("also has spam signals")

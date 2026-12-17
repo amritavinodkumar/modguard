@@ -78,3 +78,13 @@ def test_dataset_upload_csv_and_json():
     assert c.post(f"/api/datasets/{d2['id']}/import", headers=h, json={"mapping": d2["column_mapping"]}).json()["imported_rows"] == 2
     assert c.post("/api/datasets/upload", headers=h, files={"file": ("x.exe", b"MZ", "application/octet-stream")}).status_code == 415
     assert c.post("/api/datasets/upload", headers=h, files={"file": ("bad.json", b"{oops", "application/json")}).status_code == 400
+
+
+def test_bulk_remove_maps_to_platform_action():
+    h = register("remove@example.com")
+    c.post("/api/sample/load", headers=h)
+    ids = [x["id"] for x in c.get("/api/comments?category=spam&limit=5", headers=h).json()["items"]]
+    r = c.post("/api/moderation/actions", headers=h, json={"comment_ids": ids, "action": "remove", "confirm": True}).json()
+    assert len(r["succeeded"]) == len(ids) and all(x["status"] == "deleted" for x in r["succeeded"])
+    hist = c.get("/api/moderation/history", headers=h).json()["items"]
+    assert {x["action"] for x in hist} == {"delete"}  # recorded as the concrete action taken

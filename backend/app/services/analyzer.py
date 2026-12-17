@@ -32,6 +32,13 @@ Classify each comment. Rules:
 - Specific feedback on the content ("your editing needs improvement") = criticism (constructive), not harassment.
 - harassment = personal attacks, insults, or targeted abuse aimed at a person.
 - threat = threats of violence or harm; severity critical; always requires human review.
+- harassment also covers IMPLICIT attacks with no swear words: belittling, condescension, mocking questions,
+  insinuations and put-downs aimed at the creator. Examples: "We all know why nobody picked you." (insinuation),
+  "Let this kid go school first" (condescending put-down), "Who even asked?", "Stick to your day job".
+  Use severity low or medium for these and set requires_human_review true.
+- Mocking rhetorical questions in Tamil/Tanglish are harassment, not neutral. Example:
+  "Unakku idhuve periya achievement ah?" = "Is this a big achievement for you?" (mocking) -> harassment, low.
+- Short neutral replies ("Hello", "First", a single emoji) are safe/neutral.
 - Distinguish sarcasm, jokes/banter, spam (links, self-promotion, scams), profanity without a target, hate_speech, sexual.
 - Comments may be English, Tamil (script) or Tanglish (Tamil in Latin script). Interpret slang in context.
 - If unsure, lower the confidence and set requires_human_review true.

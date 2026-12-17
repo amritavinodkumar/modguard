@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Search, ShieldCheck, Check, EyeOff, Trash2, XCircle, PauseCircle, Sparkles } from 'lucide-react'
-import { Card, Empty, ErrorNote, Loading, PageHeader, Select } from '../components/ui'
+import { Search, ShieldCheck, Check, EyeOff, Trash2, XCircle, PauseCircle, Sparkles, ListX } from 'lucide-react'
+import { Card, Empty, ErrorNote, Loading, PageHeader, Select, Spinner } from '../components/ui'
 import CommentCard from '../components/CommentCard'
 import ActionConfirm from '../components/ActionConfirm'
+import BulkRemoveTray from '../components/BulkRemoveTray'
+import { useToast } from '../components/Toast'
 import ModeBanner from '../components/ModeBanner'
 import { api, qs } from '../lib/api'
 import { CATEGORY_LABEL } from '../lib/format'
@@ -20,6 +22,24 @@ export default function Moderation() {
   const [sel, setSel] = useState(new Set())
   const [pending, setPending] = useState(null)
   const [limit, setLimit] = useState(50)
+  const [tray, setTray] = useState(null)
+  const [loadingPreset, setLoadingPreset] = useState('')
+  const toast = useToast()
+
+  // Quick-select: fetch every pending comment matching a preset, then open the review tray
+  const PRESETS = {
+    harmful: { label: 'All harmful', params: { category: 'harassment,hate_speech,threat,sexual,profanity,blocked_term' }, title: 'Harassment, hate, threats, sexual content, profanity and blocked terms' },
+    spam: { label: 'All spam', params: { category: 'spam' }, title: 'Comments classified as spam' },
+    negative: { label: 'All negative', params: { sentiment: 'negative' }, title: 'Every comment with negative sentiment, including criticism. Review carefully.' },
+  }
+  const openPreset = async (key) => {
+    setLoadingPreset(key)
+    try {
+      const d = await api(`/comments${qs({ ...PRESETS[key].params, platform: f.platform, status: 'pending', limit: 500, sort: 'risk' })}`)
+      if (!d.items.length) toast('No pending comments match that selection', 'info')
+      else setTray({ items: d.items, title: `${PRESETS[key].label}: ${PRESETS[key].title}` })
+    } catch (e) { toast(e.message, 'error') } finally { setLoadingPreset('') }
+  }
 
   useEffect(() => { const t = setTimeout(() => setF((x) => ({ ...x, search })), 300); return () => clearTimeout(t) }, [search])
 
@@ -60,6 +80,19 @@ export default function Moderation() {
         ))}
       </div>
 
+      <div className="card mb-4 flex flex-wrap items-center gap-2 px-4 py-3">
+        <ListX size={16} className="text-accent-lavender" />
+        <span className="mr-1 text-sm font-medium">Bulk remove</span>
+        <span className="hidden text-xs text-mist-400 md:inline">Pick a group, review it, drop any you want to keep, then remove the rest in one click.</span>
+        <div className="ml-auto flex flex-wrap gap-1.5">
+          {Object.entries(PRESETS).map(([k, p]) => (
+            <button key={k} className="btn-secondary px-2.5 py-1.5 text-xs" onClick={() => openPreset(k)} disabled={!!loadingPreset}>
+              {loadingPreset === k && <Spinner size={12} />}{p.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <Card bodyClass="p-0">
         <div className="flex flex-wrap items-center gap-2 border-b border-ink-600/60 px-4 py-3">
           <div className="relative min-w-[200px] flex-1">
@@ -79,6 +112,7 @@ export default function Moderation() {
           </label>
           {sel.size > 0 && (
             <div className="ml-auto flex flex-wrap gap-1.5">
+              <button className="btn-danger px-2.5 py-1 text-xs" onClick={() => setTray({ items: selected.filter((c) => c.status === 'pending'), title: 'Your selected comments' })} disabled={!selected.some((c) => c.status === 'pending')}><ListX size={13} /> Review & remove selected</button>
               <button className="btn-secondary px-2.5 py-1 text-xs" onClick={applyRecommended}><Sparkles size={13} /> Apply AI suggestion</button>
               {[['approve', Check], ['hide', EyeOff], ['hold', PauseCircle], ['reject', XCircle], ['delete', Trash2]].map(([a, I]) => (
                 <button key={a} disabled={!bulkCaps(a)} className={`${a === 'delete' || a === 'reject' ? 'btn border border-[#6a2f2c] text-[#f08a7e] hover:bg-[#40201f]' : 'btn-secondary'} px-2.5 py-1 text-xs capitalize`} onClick={() => setPending({ action: a, comments: selected })} title={bulkCaps(a) ? '' : 'Not supported for every selected comment (or already decided)'}>
@@ -102,6 +136,7 @@ export default function Moderation() {
         )}
       </Card>
       <ActionConfirm pending={pending} onClose={() => setPending(null)} onDone={load} />
+      {tray && <BulkRemoveTray initial={tray.items} title={tray.title} onClose={() => setTray(null)} onDone={load} />}
     </div>
   )
 }

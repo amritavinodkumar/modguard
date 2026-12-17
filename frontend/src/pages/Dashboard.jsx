@@ -5,7 +5,7 @@ import { Card, CategoryBadge, Empty, HealthRing, Loading, PageHeader, PlatformBa
 import { HBar, SentimentDonut } from '../components/charts'
 import ModeBanner from '../components/ModeBanner'
 import { api } from '../lib/api'
-import { ACTION_LABEL, CATEGORY_LABEL, fmtDate } from '../lib/format'
+import { ACTION_LABEL, CATEGORY_LABEL, fmtDate, handle } from '../lib/format'
 import { useAuth } from '../context/AuthContext'
 
 export default function Dashboard() {
@@ -88,7 +88,7 @@ export default function Dashboard() {
                         <span className="ml-auto text-mist-500">{fmtDate(a.created_at)}</span>
                       </div>
                       <p className="mt-1 truncate text-sm text-mist-300">“{a.comment_text}”</p>
-                      <p className="mt-0.5 text-[11px] text-mist-500">@{a.author} · {a.execution === 'platform' ? `applied on ${a.platform}` : a.execution === 'failed' ? 'platform call failed' : 'applied in MODGUARD only'}</p>
+                      <p className="mt-0.5 text-[11px] text-mist-500">{handle(a.author)} · {a.execution === 'platform' ? `applied on ${a.platform}` : a.execution === 'failed' ? 'platform call failed' : 'applied in MODGUARD only'}</p>
                     </li>
                   ))}
                 </ul>

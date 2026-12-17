@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown, Info, Check, EyeOff, Trash2, PauseCircle, XCircle } from 'lucide-react'
 import { CategoryBadge, ConfidenceBar, PlatformBadge, SentimentBadge, SeverityBadge } from './ui'
-import { ACTION_LABEL, fmtDate, titleCase } from '../lib/format'
+import { ACTION_LABEL, fmtDate, titleCase, handle } from '../lib/format'
 
 const STATUS_STYLE = { pending: 'text-mist-400', approved: 'text-[#4fd1b5]', hidden: 'text-[#e8b851]', held: 'text-[#e8b851]', rejected: 'text-[#f08a7e]', deleted: 'text-[#f08a7e]' }
 const REC_STYLE = { approve: 'text-[#4fd1b5]', review: 'text-accent-violet', hide: 'text-[#e8b851]', reject: 'text-[#f08a7e]' }
@@ -24,7 +24,7 @@ export default function CommentCard({ c, selected, onSelect, onAction, compact }
         {onSelect && <input type="checkbox" checked={!!selected} onChange={() => onSelect(c.id)} className="mt-1 h-4 w-4 shrink-0 rounded border-ink-500 bg-ink-850 accent-[#b8b0ff]" aria-label="Select comment" />}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <span className="font-medium text-mist-100">@{c.author_name}</span>
+            <span className="font-medium text-mist-100">{handle(c.author_name)}</span>
             <span className="text-mist-500">{fmtDate(c.published_at)}</span>
             {!compact && <span className="truncate text-mist-500">on “{c.post_title}”</span>}
             <span className={`ml-auto font-medium ${STATUS_STYLE[c.status]}`}>{titleCase(c.status)}</span>

@@ -3,7 +3,7 @@ import { AlertTriangle, ChevronDown, Copy, Repeat, Target, UserX, Users } from '
 import { Card, CategoryBadge, Empty, ErrorNote, Loading, PageHeader, PlatformBadge, SeverityBadge, Stat } from '../components/ui'
 import ModeBanner from '../components/ModeBanner'
 import { api } from '../lib/api'
-import { fmtDate } from '../lib/format'
+import { fmtDate, handle } from '../lib/format'
 import { useAuth } from '../context/AuthContext'
 
 const LEVEL = { strong: 'bg-[#40201f] text-[#f08a7e] ring-[#6a2f2c]', moderate: 'bg-[#3a2e14] text-[#e8b851] ring-[#5c4719]', limited: 'bg-ink-700 text-mist-300 ring-ink-500' }
@@ -20,7 +20,7 @@ function Evidence({ items }) {
           {items.map((e) => (
             <li key={e.comment_id} className="rounded-md border border-ink-600/60 bg-ink-850 px-3 py-2 text-xs">
               <p className="text-mist-100">“{e.text}”</p>
-              <p className="mt-1 flex flex-wrap items-center gap-2 text-mist-500">@{e.author} · {e.post_title} · {fmtDate(e.published_at)} <CategoryBadge value={e.category} /><SeverityBadge value={e.severity} /></p>
+              <p className="mt-1 flex flex-wrap items-center gap-2 text-mist-500">{handle(e.author)} · {e.post_title} · {fmtDate(e.published_at)} <CategoryBadge value={e.category} /><SeverityBadge value={e.severity} /></p>
             </li>
           ))}
         </ul>
@@ -56,7 +56,7 @@ export default function Intelligence() {
               {d.repeat_authors.map((a) => (
                 <li key={a.author_id} className="px-5 py-4">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">@{a.author_name}</span>
+                    <span className="font-medium">{handle(a.author_name)}</span>
                     <span className={`chip ${LEVEL[a.evidence_level]}`}>{a.evidence_level} evidence</span>
                     <span className="ml-auto text-xs text-mist-400">{a.harmful_count} comments · {a.posts_affected} post(s)</span>
                   </div>
@@ -104,7 +104,7 @@ export default function Intelligence() {
             <ul className="divide-y divide-ink-700">
               {d.suspicious_behaviour.map((a) => (
                 <li key={a.author_id} className="px-5 py-4">
-                  <div className="flex items-center gap-2"><span className="font-medium">@{a.author_name}</span><span className="ml-auto text-xs text-mist-400">{a.comment_count} comments</span></div>
+                  <div className="flex items-center gap-2"><span className="font-medium">{handle(a.author_name)}</span><span className="ml-auto text-xs text-mist-400">{a.comment_count} comments</span></div>
                   <ul className="mt-1 list-inside list-disc text-sm text-mist-300">{a.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
                   <Evidence items={a.evidence} />
                 </li>

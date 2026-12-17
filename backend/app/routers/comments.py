@@ -153,7 +153,7 @@ def engine(user=Depends(get_current_user)):
 
 class ActionIn(BaseModel):
     comment_ids: list[int] = Field(min_length=1, max_length=500)
-    action: str = Field(pattern="^(approve|hide|unhide|hold|reject|delete|restore)$")
+    action: str = Field(pattern="^(approve|hide|unhide|hold|reject|delete|restore|remove)$")
     confirm: bool = False
 
 

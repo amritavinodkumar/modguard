@@ -39,3 +39,10 @@ export const fmtDate = (s) => (s ? new Date(s.endsWith('Z') || s.includes('+') ?
 export const fmtShortDate = (s) => (s ? new Date(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '')
 export const pct = (n, d) => (d ? Math.round((100 * n) / d) : 0)
 export const titleCase = (s) => (s || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+
+// YouTube display names already start with "@"; never show "@@name".
+export const handle = (name) => '@' + String(name || 'unknown').replace(/^@+/, '')
+
+// What "remove" does for each source (mirrors backend resolve_remove)
+export const removeLabel = (source) =>
+  source === 'youtube' ? 'Reject on YouTube' : source === 'instagram' ? 'Delete on Instagram' : 'Delete in MODGUARD'

@@ -3,7 +3,7 @@ import { History as HistoryIcon, RotateCcw, Search } from 'lucide-react'
 import { Card, CategoryBadge, Empty, ErrorNote, Loading, PageHeader, PlatformBadge, Select, SeverityBadge } from '../components/ui'
 import ActionConfirm from '../components/ActionConfirm'
 import { api, qs } from '../lib/api'
-import { ACTION_LABEL, fmtDate, titleCase } from '../lib/format'
+import { ACTION_LABEL, fmtDate, titleCase, handle } from '../lib/format'
 
 const EXEC = { platform: ['Applied on platform', 'text-[#4fd1b5]'], local_only: ['MODGUARD only', 'text-mist-400'], failed: ['Platform call failed', 'text-[#f08a7e]'] }
 const RESTORE = { yes: 'Restorable', maybe: 'May be restorable', no: 'Not restorable' }
@@ -34,7 +34,7 @@ export default function HistoryPage() {
                 {d.items.map((r) => (
                   <tr key={r.id} className="hover:bg-ink-850/50">
                     <td className="table-cell whitespace-nowrap text-xs text-mist-400">{fmtDate(r.created_at)}</td>
-                    <td className="table-cell max-w-[340px]"><p className="line-clamp-2 text-mist-100">{r.comment_text}</p><p className="mt-0.5 text-xs text-mist-500">@{r.author_name}{r.ai_recommendation ? ` · AI suggested ${ACTION_LABEL[r.ai_recommendation]}` : ''}</p></td>
+                    <td className="table-cell max-w-[340px]"><p className="line-clamp-2 text-mist-100">{r.comment_text}</p><p className="mt-0.5 text-xs text-mist-500">{handle(r.author_name)}{r.ai_recommendation ? ` · AI suggested ${ACTION_LABEL[r.ai_recommendation]}` : ''}</p></td>
                     <td className="table-cell"><div className="flex flex-col items-start gap-1"><CategoryBadge value={r.category} /><SeverityBadge value={r.severity} /></div></td>
                     <td className="table-cell"><span className="font-medium">{ACTION_LABEL[r.action]}</span><p className="text-xs text-mist-500">{titleCase(r.previous_status)} → {titleCase(r.new_status)}</p></td>
                     <td className="table-cell"><PlatformBadge platform={r.platform} source={r.source} /></td>

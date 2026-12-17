@@ -104,7 +104,15 @@ def capabilities(comment: models.Comment) -> dict:
     return {k: True for k in ("approve", "hide", "unhide", "hold", "reject", "delete")}
 
 
+def resolve_remove(comment: models.Comment) -> str:
+    """'remove' means: take it down using the strongest action the platform allows.
+    YouTube's API cannot delete other people's comments, so it rejects them instead."""
+    return "reject" if comment.source == "youtube" else "delete"
+
+
 def execute_action(db: Session, user: models.User, comment: models.Comment, action: str) -> models.ModerationAction:
+    if action == "remove":
+        action = resolve_remove(comment)
     prev = comment.status
     execution, restorable, message = "local_only", "yes", ""
     if action == "restore":
