@@ -398,3 +398,42 @@ def test_mailer_talks_smtp(monkeypatch):
     monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
     assert mailer.send_email("x@example.com", "Hi", "body")
     assert log == [("connect", "smtp.example.com", 587), ("starttls",), ("login", "u"), ("send", "x@example.com", "Hi")]
+
+
+def test_rule_analysed_comments_are_retried_with_ai_and_corrections_learned(monkeypatch):
+    """Comments that fell back to the rules get re-analysed by the AI automatically; the creator's overrides
+    become examples for the AI."""
+    from app import models
+    from app.database import SessionLocal
+    from app.services import analyzer, core
+
+    h, _ = connect_youtube("retry@example.com", monkeypatch)
+    c.post("/api/accounts/sync", headers=h)
+    uid = c.get("/api/auth/me", headers=h).json()["id"]
+    items = c.get("/api/comments", headers=h).json()["items"]
+    assert items and all(i["engine"] == "demo" for i in items)  # no AI key in tests
+    st = c.get("/api/analysis/status", headers=h).json()
+    assert st["awaiting_ai"] == len(items)
+
+    # creator overrules the AI on one comment
+    first = items[0]
+    other = "approve" if first["recommended_action"] != "approve" else "hide"
+    r = c.post("/api/moderation/actions", headers=h, json={"comment_ids": [first["id"]], "action": other, "confirm": True})
+    assert r.status_code == 200 and r.json()["succeeded"]
+
+    seen = {}
+
+    def fake_ai(batch, context):
+        seen["context"] = context
+        return {b["id"]: {"sentiment": "neutral", "category": "safe", "severity": "none", "confidence": 0.9,
+                          "explanation": "ok", "recommended_action": "approve", "requires_human_review": False}
+                for b in batch}, []
+    monkeypatch.setattr(analyzer.settings, "gemini_api_key", "test-key")
+    monkeypatch.setattr(analyzer.settings, "n8n_webhook_url", "")
+    monkeypatch.setattr(analyzer, "_run_gemini", fake_ai)
+    with SessionLocal() as db:
+        fixed = core.retry_with_ai(db, db.get(models.User, uid))
+    assert fixed == len(items) - 1  # the comment the creator already handled is left alone
+    assert "earlier decisions" in seen["context"] and first["text"][:30] in seen["context"]
+    st = c.get("/api/analysis/status", headers=h).json()
+    assert st["awaiting_ai"] == 0 and st["learned_examples"] == 1

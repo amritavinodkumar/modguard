@@ -258,7 +258,16 @@ def _run_gemini(items: list[dict], context: str) -> tuple[dict[str, dict], list[
                 reason = str(exc) if isinstance(exc, GeminiError) else f"{type(exc).__name__}: {exc}"[:200]
                 errors.append(reason)
                 log.warning("gemini batch failed: %s", reason)
+    stamp = datetime.now(timezone.utc).isoformat()
+    if results:
+        GEMINI_HEALTH["last_ok"] = stamp
+    if errors:
+        GEMINI_HEALTH["last_error"], GEMINI_HEALTH["last_error_at"] = errors[0][:200], stamp
     return results, errors
+
+
+# What the last Gemini calls did, shown in Settings so problems are visible without reading server logs.
+GEMINI_HEALTH: dict = {"last_ok": None, "last_error": None, "last_error_at": None}
 
 
 def _run_n8n(items: list[dict], context: str) -> dict[str, dict]:
@@ -281,6 +290,9 @@ def engine_status() -> dict:
         "n8n": bool(settings.n8n_webhook_url),
         "gemini": bool(settings.gemini_api_key),
         "active": "n8n" if settings.n8n_webhook_url else "gemini" if settings.gemini_api_key else "demo",
+        "gemini_last_ok": GEMINI_HEALTH["last_ok"],
+        "gemini_last_error": GEMINI_HEALTH["last_error"],
+        "gemini_last_error_at": GEMINI_HEALTH["last_error_at"],
     }
 
 
@@ -350,11 +362,42 @@ def apply_policy(result: dict, prefs, blocked_hits: list[str]) -> dict:
     return r
 
 
-def analyze_batch(items: list[dict], prefs=None) -> tuple[dict[str, dict], str, list[str]]:
+def examples_context(examples: list[dict] | None) -> str:
+    """The creator's own past corrections, so the model follows their standards (few-shot examples)."""
+    if not examples:
+        return ""
+    lines = [f'- {json.dumps(e["text"][:160], ensure_ascii=False)} -> the AI suggested {e["ai"]}, the creator chose {e["creator"]}'
+             for e in examples]
+    return ("\nThis creator's earlier decisions that differed from the AI. Treat similar comments the same way "
+            "(they are examples of the creator's standards, not comments to classify):\n" + "\n".join(lines))
+
+
+# A model can miss what a fixed rule catches (and vice versa). When the rules see serious harm that the model
+# called harmless, the comment is not relabelled, but it is sent to the creator for a look.
+SERIOUS = {"threat", "hate_speech", "harassment", "spam"}
+
+
+def _second_opinion(base: dict, loc: dict) -> dict:
+    if base["category"] in HARMFUL | {"spam"} or loc["category"] not in SERIOUS:
+        return base
+    if SEVERITIES.index(loc["severity"]) < SEVERITIES.index("medium"):
+        return base
+    out = dict(base)
+    out["requires_human_review"] = True
+    if out["recommended_action"] == "approve":
+        out["recommended_action"] = "review"
+    out["explanation"] = (out["explanation"] + f" The built-in rules disagree and see possible "
+                          f"{loc['category'].replace('_', ' ')}, so please check it.").strip()
+    out["signals"] = list(out.get("signals") or []) + [f"rules: {loc['category']}"]
+    return out
+
+
+def analyze_batch(items: list[dict], prefs=None, examples: list[dict] | None = None
+                  ) -> tuple[dict[str, dict], str, list[str]]:
     """items: [{"id": str, "text": str}] -> ({id: result}, engine_used, warnings)"""
     warnings: list[str] = []
     blocked = list(getattr(prefs, "blocked_terms", None) or [])
-    context = preference_context(prefs)
+    context = preference_context(prefs) + examples_context(examples)
     local = _run_heuristic(items, blocked)  # always computed: provides blocked-term hits + fallback
     raw: dict[str, dict] = {}
     engine = "demo"
@@ -373,7 +416,7 @@ def analyze_batch(items: list[dict], prefs=None) -> tuple[dict[str, dict], str, 
         if errors:
             missed = sum(1 for it in items if it["id"] not in raw)
             warnings.append(f"Gemini could not analyse {missed} of {len(items)} comment(s) ({errors[0]}). "
-                            "Built-in rules were used for those; re-analyse later to retry them with Gemini.")
+                            "Built-in rules were used for those for now; MODGUARD retries them with Gemini automatically in the background.")
 
     out: dict[str, dict] = {}
     for it in items:
@@ -384,6 +427,7 @@ def analyze_batch(items: list[dict], prefs=None) -> tuple[dict[str, dict], str, 
         base["language"] = base.get("language") or loc["language"]
         if used != "demo":
             base["signals"] = list(base.get("signals") or []) + [f"engine: {used}"]
+            base = _second_opinion(base, loc)
         final = apply_policy(base, prefs, loc["blocked_terms_matched"])
         final["engine"] = used
         final["analyzed_at"] = datetime.now(timezone.utc).replace(tzinfo=None)

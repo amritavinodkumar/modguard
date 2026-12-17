@@ -24,7 +24,8 @@ export default function SettingsPage() {
   const [email, setEmail] = useState(user.email || '')
   const [pw, setPw] = useState({ current_password: '', new_password: '' })
   const [err, setErr] = useState(''), [busy, setBusy] = useState(''), [del, setDel] = useState(false)
-  useEffect(() => { api('/health').then(setHealth).catch(() => {}) }, [])
+  const [ai, setAi] = useState(null)
+  useEffect(() => { api('/health').then(setHealth).catch(() => {}); api('/analysis/status').then(setAi).catch(() => {}) }, [])
 
   const saveProfile = async () => {
     setBusy('name')
@@ -68,6 +69,14 @@ export default function SettingsPage() {
         </Card>
         <Card title="Integrations & AI engine" subtitle="Server-side configuration (backend/.env). Keys are never exposed to the browser.">
           <p className="mb-2 text-sm">Active analysis engine: <span className="font-semibold text-gradient">{engine === 'demo' ? 'Built-in rules (add a Gemini key for AI analysis)' : engine === 'gemini' ? 'Gemini AI' : engine === 'n8n' ? 'n8n workflow → Gemini' : '…'}</span></p>
+          {ai && engine !== 'demo' && (
+            <div className="mb-3 space-y-1 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-xs text-mist-300">
+              <p>Last successful AI analysis: <span className="text-white">{ai.gemini_last_ok ? new Date(ai.gemini_last_ok).toLocaleString() : 'not since the server started'}</span></p>
+              {ai.gemini_last_error && <p className="text-warn">Last AI problem ({new Date(ai.gemini_last_error_at).toLocaleString()}): {ai.gemini_last_error}</p>}
+              <p>{ai.awaiting_ai ? `${ai.awaiting_ai} comment(s) were checked by the built-in rules only; they are re-sent to the AI automatically every few minutes.` : 'Every waiting comment has an AI analysis.'}</p>
+              <p>{ai.learned_examples ? `The AI is using ${ai.learned_examples} of your recent decisions as examples of your standards.` : 'When you approve or remove comments differently from the AI, those decisions are used as examples for future analysis.'}</p>
+            </div>
+          )}
           <ul className="divide-y divide-white/[0.05]">
             <Row ok={i.gemini} label="Gemini API" detail="GEMINI_API_KEY — LLM classification with structured JSON output. Falls back to the built-in rule-based analyzer if Gemini fails." />
             <Row ok={i.n8n} label="n8n workflow" detail="N8N_WEBHOOK_URL — routes comment batches through the n8n workflow (n8n/modguard_workflow.json)." />

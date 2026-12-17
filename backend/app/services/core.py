@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import models
@@ -41,7 +41,7 @@ def analyze_comments(db: Session, user: models.User, comments: list[models.Comme
     items = [{"id": str(c.id), "text": c.text, "post_id": c.post_id, "author_id": c.author_id,
               "platform": c.platform, "language": c.language, "post": (titles.get(c.post_id) or "")[:150]}
              for c in comments]
-    results, engine, warnings = analyzer.analyze_batch(items, prefs)
+    results, engine, warnings = analyzer.analyze_batch(items, prefs, creator_examples(db, user))
     for c in comments:
         r = results[str(c.id)]
         c.analyzed = True
@@ -52,6 +52,55 @@ def analyze_comments(db: Session, user: models.User, comments: list[models.Comme
         c.detected_language, c.analysis_engine, c.analyzed_at = r.get("language"), r["engine"], r["analyzed_at"]
     db.commit()
     return {"analyzed": len(comments), "engine": engine, "warnings": warnings}
+
+
+REMOVE_ACTIONS = {"hide", "reject", "delete"}
+
+
+def creator_examples(db: Session, user: models.User, limit: int = 12) -> list[dict]:
+    """The creator's latest decisions that went against (or settled) the AI's suggestion. Sent to Gemini as examples so it
+    learns this creator's standards. Only this user's own decisions are used."""
+    rows = db.scalars(select(models.ModerationAction)
+                      .where(models.ModerationAction.user_id == user.id,
+                             models.ModerationAction.execution != "failed",
+                             models.ModerationAction.action.in_(["approve", *REMOVE_ACTIONS]))
+                      .order_by(models.ModerationAction.created_at.desc()).limit(200)).all()
+    out, seen = [], set()
+    for r in rows:
+        ai, chose = r.ai_recommendation, r.action
+        # overrides, plus cases the AI left to the creator ("review"): both show the creator's own line
+        overruled = ((chose == "approve" and ai in REMOVE_ACTIONS | {"review"})
+                     or (chose in REMOVE_ACTIONS and ai in {"approve", "review"}))
+        text = (r.comment_text or "").strip()
+        if not overruled or not text or text.lower() in seen:
+            continue
+        seen.add(text.lower())
+        out.append({"text": text, "ai": ai, "creator": "keep it visible" if chose == "approve" else "remove it"})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def retry_with_ai(db: Session, user: models.User, limit: int = 50) -> int:
+    """Comments that fell back to the built-in rules (for example because Gemini timed out) are sent to the AI
+    again in the background, so they get a full analysis without the creator pressing anything.
+    Only comments still waiting for a decision are re-checked; nothing the creator already acted on changes."""
+    if analyzer.engine_status()["active"] == "demo":
+        return 0
+    todo = db.scalars(select(models.Comment)
+                      .where(models.Comment.user_id == user.id, models.Comment.status == "pending",
+                             models.Comment.analyzed.is_(True), models.Comment.analysis_engine == "demo")
+                      .order_by(models.Comment.published_at.desc()).limit(limit)).all()
+    if not todo:
+        return 0
+    analyze_comments(db, user, todo)
+    return sum(1 for c in todo if c.analysis_engine != "demo")
+
+
+def awaiting_ai(db: Session, user: models.User) -> int:
+    return db.scalar(select(func.count()).select_from(models.Comment)
+                     .where(models.Comment.user_id == user.id, models.Comment.status == "pending",
+                            models.Comment.analyzed.is_(True), models.Comment.analysis_engine == "demo")) or 0
 
 
 # ------------------------------------------------------------------ tokens

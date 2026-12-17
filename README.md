@@ -99,6 +99,13 @@ n8n/modguard_workflow.json importable n8n workflow
 * For each connected account a sync checks your 3 newest posts/videos plus the posts you already track (up to 6), stores new comments and analyses them. A network error on one platform does not stop the other.
 * YouTube quota: one sync costs about 8-10 units. With both running all day that is roughly 3,500 of the free 10,000 units/day.
 
+### Analysis that looks after itself
+* **Automatic AI retry:** if Gemini is slow, rate-limited or briefly down, the affected comments get a temporary rule-based analysis. Each background sync cycle re-sends up to 50 of those comments (only ones still waiting for your decision) to Gemini, so they get a full AI analysis without you pressing anything. Comments you already acted on are never changed.
+* **Learns from your decisions:** when you approve something the AI wanted removed (or remove something it wanted kept, or decide one it left for review), your 12 most recent such decisions are sent to Gemini with each batch as examples of your standards. Only your own decisions are used for your own comments. This is prompt context, not model training, and its effect has not been measured.
+* **Second opinion:** if Gemini calls a comment harmless but the built-in rules see a threat, hate speech, harassment or spam at medium severity or above, the AI's label is kept but the comment is marked for your review with a note that the rules disagree.
+* **Visible health:** Settings → Integrations & AI engine shows the last successful AI analysis, the last AI error (for example an invalid key), how many comments are waiting for an AI retry, and how many of your decisions are being used as examples. API: `GET /api/analysis/status`.
+* Limits: retries need the server to keep running and a working `GEMINI_API_KEY`; with an invalid key every comment stays on the built-in rules, and Settings says why.
+
 Demo mode, the sample comments and dataset upload were removed. On startup the backend deletes any leftover demo account, sample comments and uploaded-dataset rows.
 
 ### Analysis output (per comment)

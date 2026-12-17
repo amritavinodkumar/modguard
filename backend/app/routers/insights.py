@@ -8,8 +8,8 @@ from .. import models
 from ..database import get_db
 from ..security import get_current_user
 from ..services import analytics, patterns
-from ..services.analyzer import CATEGORIES
-from ..services.core import get_prefs, mode_sources
+from ..services.analyzer import CATEGORIES, engine_status
+from ..services.core import awaiting_ai, creator_examples, get_prefs, mode_sources
 
 router = APIRouter(prefix="/api", tags=["insights"])
 
@@ -34,6 +34,13 @@ def dashboard(scope: str | None = None, user=Depends(get_current_user), db: Sess
 @router.get("/analytics/health")
 def health(scope: str | None = None, user=Depends(get_current_user), db: Session = Depends(get_db)):
     return {"mode": "live", **analytics.health(*_data(db, user, scope))}
+
+
+@router.get("/analysis/status")
+def analysis_status(user=Depends(get_current_user), db: Session = Depends(get_db)):
+    """How the automatic analysis is doing for this user (shown in Settings)."""
+    return {**engine_status(), "awaiting_ai": awaiting_ai(db, user),
+            "learned_examples": len(creator_examples(db, user))}
 
 
 @router.get("/intelligence")

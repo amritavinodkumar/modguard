@@ -30,6 +30,7 @@ def run_auto_sync_once() -> int:
 
     from .database import SessionLocal
     from .routers.accounts import sync_user
+    from .services.core import retry_with_ai
     total = 0
     with SessionLocal() as db:
         for uid in db.scalars(select(models.ConnectedAccount.user_id).distinct()).all():
@@ -44,6 +45,13 @@ def run_auto_sync_once() -> int:
             except Exception:  # noqa: BLE001
                 db.rollback()
                 log.exception("auto-sync failed for user %s", uid)
+            try:  # comments that earlier fell back to the rules get another AI attempt
+                fixed = retry_with_ai(db, user)
+                if fixed:
+                    log.info("auto-retry user %s: %s comment(s) re-analysed by the AI", uid, fixed)
+            except Exception:  # noqa: BLE001
+                db.rollback()
+                log.exception("AI retry failed for user %s", uid)
     return total
 
 

@@ -83,3 +83,33 @@ def test_one_failing_batch_only_affects_its_own_comments(fake_google):
     assert engine == "gemini"
     assert res["0"]["engine"] == "demo" and res["14"]["engine"] == "gemini"
     assert "could not analyse 10 of 15" in warnings[0]
+
+
+def test_rules_disagreement_sends_comment_for_review(fake_google):
+    """If Gemini calls a clear threat harmless, the label stays but the creator is asked to check it."""
+    def handler(req):
+        rows = [{"id": "1", "sentiment": "neutral", "category": "safe", "severity": "none", "confidence": 0.9,
+                 "explanation": "Neutral remark.", "recommended_action": "approve", "requires_human_review": False}]
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": json.dumps(rows)}]}}]})
+    fake_google(handler)
+    res, engine, _ = analyzer.analyze_batch([{"id": "1", "text": "I know where you live, I will hurt you"}])
+    r = res["1"]
+    assert engine == "gemini" and r["category"] == "safe"
+    assert r["requires_human_review"] and r["recommended_action"] == "review" and "rules disagree" in r["explanation"]
+
+
+def test_creator_corrections_are_sent_as_examples_and_health_is_tracked(fake_google):
+    sent = []
+
+    def handler(req):
+        sent.append(json.loads(req.content)["contents"][0]["parts"][0]["text"])
+        return httpx.Response(200, json=ok_body(["1"]))
+    fake_google(handler)
+    ex = [{"text": 'lol you "tried"', "ai": "approve", "creator": "remove it"}]
+    analyzer.analyze_batch([{"id": "1", "text": "hi"}], examples=ex)
+    assert "earlier decisions" in sent[0] and 'lol you \\"tried\\"' in sent[0]
+    assert analyzer.engine_status()["gemini_last_ok"]
+
+    fake_google(lambda req: httpx.Response(500, json={"error": {"code": 500, "status": "INTERNAL", "message": "x"}}))
+    analyzer.analyze_batch([{"id": "1", "text": "hi"}])
+    assert analyzer.engine_status()["gemini_last_error"]
