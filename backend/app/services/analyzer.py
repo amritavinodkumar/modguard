@@ -25,7 +25,7 @@ CATEGORIES = ["safe", "criticism", "negative_opinion", "sarcasm", "joke", "spam"
               "harassment", "hate_speech", "threat", "sexual", "blocked_term"]
 # Raise this whenever the rules or the AI prompt change: comments still waiting for a decision that were
 # analysed by an older version are then re-analysed automatically, so improvements reach existing comments.
-ANALYSIS_VERSION = 4
+ANALYSIS_VERSION = 5
 
 HARMFUL = {"harassment", "hate_speech", "threat", "sexual", "profanity", "blocked_term"}
 SEVERITIES = ["none", "low", "medium", "high", "critical"]
@@ -48,6 +48,9 @@ Categories (pick the single best one):
   * indirect put-downs and insinuations: "This is exactly why you have no friends", "We all know why nobody picked you",
     "Who let you near a camera?", "Why do you even bother?", "Not everyone is meant to be a creator, sweetie",
     "Must be nice to get famous without any talent", "Cute that you think anyone cares", "You peaked in 2019".
+  * comparisons, sarcastic congratulations and appearance jabs: "Even a beginner plays better than you",
+    "Congratulations on being the worst player", "It's okay, talent isn't for everyone", "Look at your face",
+    "Buy a mirror", "You play like a bot". (But "That was a close match" and "Congrats on the win!" are safe.)
   * backhanded compliments that sting through gender, age, looks or low expectations: "Pretty good for a girl",
     "You'd be pretty if you smiled more", "So brave to post this with that voice".
   * veiled appearance or intelligence insults: "I'm not saying you're ugly, but the filter is working overtime".

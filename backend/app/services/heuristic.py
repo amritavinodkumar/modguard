@@ -77,7 +77,7 @@ SPAM_PATTERNS = [
     (r"\b(crypto|bitcoin|forex|investment|giveaway|promo code|discount code|whatsapp)\b", "common spam keyword"),
     (r"\b(click|tap) (the )?link\b|\blink in bio\b", "link bait"),
     (r"\bfirst\b!*$", "low-value 'first' comment"),
-    (r"\b(you('ve)? won|winner|claim (your|the) (prize|reward|gift)|to claim)\b", "prize / giveaway scam"),
+    (r"\b(you('ve)?|u) (have )?won (a|an|the|free|\$|₹|\d)[^.!?]{0,30}\b(prize|reward|gift|iphone|giveaway|cash|card|voucher)|\bwinner\b[^.!?]{0,40}\b(dm|claim|contact|prize|inbox)|claim (your|the) (prize|reward|gift)|to claim\b", "prize / giveaway scam"),
     (r"\b(promo|coupon|discount) code\b|\d{2}% off\b", "promo code"),
 ]
 SARCASM_PATTERNS = [
@@ -157,6 +157,20 @@ INDIRECT_HARM = [
     (r"\bstop embarrassing (yourself|urself)\b|\b(you|u) (are|r) (so |such an? )?embarrass(ing|ment)\b", "calls them embarrassing"),
     (r"\bwithout (any|an ounce of|zero) (talent|skill|effort|brain)\b|\bzero talent\b|\bno talent\b", "says they have no talent"),
     (r"\bfilter (is )?working overtime\b|\bi'?m not saying (you'?re|ur|you are) (ugly|fat|dumb|stupid|annoying)\b", "veiled appearance / intelligence insult"),
+    # comparison put-downs: "Even a beginner plays better than you", "my grandma could do this better"
+    (r"\b(beginner|baby|toddler|kid|child|year old|grandma|granny|grandpa|grandmother|dog|cat|monkey|noob|bot|bots|anyone|anybody|my (little )?(brother|sister|cousin))\b[^.!?]{0,30}\b(better than (you|u)\b|could do (this |that |it )?better\b|can do (this |that |it )?better\b)", "compares them unfavourably"),
+    (r"\b\w+ (plays?|sings?|dances?|edits?|cooks?|draws?|raps?|acts?|speaks?|writes?|games?|does (it|this|that)) better than (you|u)\b", "compares them unfavourably"),
+    (r"\b(you|u) (play|sing|dance|edit|cook|draw|rap|act|talk|look) like a (beginner|noob|bot|child|kid|baby|toddler|grandma|monkey|robot)\b|\b(just )?uninstall( the game)?\b", "mocks their skill"),
+    # sarcastic congratulations: "Congratulations on being the worst player"
+    (r"\b(congrat\w*|congo|well done|good job|proud of you) (on|for) being (the |a |so )?(worst|biggest (loser|failure|joke|disappointment|clown)|most (annoying|useless|boring|cringe\w*|irrelevant))\b", "sarcastic congratulations"),
+    (r"\b(you('?re| are)|ur|u r|you r) (literally |honestly |truly )?(the|such a) worst\b", "calls them the worst"),
+    (r"\b(the )?worst (player|singer|dancer|creator|youtuber|streamer|actor|actress|gamer|editor|cook|artist|rapper|influencer|teammate|human|person)( ever| alive| in the world| i'?ve (ever )?seen)?\b", "calls them the worst"),
+    # appearance jabs: "Look at your face"
+    (r"\blook at (your|ur|his|her) (face|nose|teeth|hair|body|skin|weight|ears|forehead|eyebrows|chin|belly)\b(?![^.!?]{0,40}\b(so (cute|happy|beautiful)|when you won|glowing)\b)", "mocks their appearance"),
+    (r"\b(have you|did you) (ever )?(seen|looked at|look at|looked in|look in) (yourself|your face|a mirror|the mirror)\b|\bdo (you|u) (even )?own a mirror\b|\b(buy|get) (a|yourself a) mirror\b", "mocks their appearance"),
+    # "It's okay, talent isn't for everyone."
+    (r"\b(talent|singing|dancing|acting|gaming|music|art|this|it|youtube|content creation)( is not|'?s not| isn'?t| is never) for everyone\b", "says they lack talent"),
+    (r"\bit'?s (okay|ok|fine|alright),? not everyone (can|is|has)\b", "says they lack talent"),
     (r"\bbless (your|ur) heart\b|\b(sweetie|sweetheart|hun|honey)\b[.!?,]*$", "condescending address"),
 ]
 # Compliments with a sting: praise that is qualified by gender, age, looks or low expectations
