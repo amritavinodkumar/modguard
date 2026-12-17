@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     @property
     def instagram_configured(self) -> bool:
         return bool(self.meta_app_id and self.meta_app_secret and self.instagram_config_id
-                    and self.instagram_redirect_uri.startswith("https://") and "YOUR-NGROK-DOMAIN" not in self.instagram_redirect_uri)
+                    and self.instagram_redirect_uri.startswith("https://") and "YOUR-" not in self.instagram_redirect_uri)
 
     @property
     def youtube_configured(self) -> bool:
