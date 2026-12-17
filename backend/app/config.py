@@ -30,11 +30,12 @@ class Settings(BaseSettings):
     n8n_webhook_secret: str = ""
     n8n_timeout_seconds: int = 60
 
-    # Instagram API with Instagram Login (Meta)
-    instagram_app_id: str = ""
-    instagram_app_secret: str = ""
-    instagram_redirect_uri: str = "http://localhost:8000/api/oauth/instagram/callback"
-    instagram_graph_version: str = "v21.0"
+    # Instagram API with Unified Login (Meta / Facebook Login for Business)
+    meta_app_id: str = ""            # the Meta app ID (NOT the "Instagram app ID")
+    meta_app_secret: str = ""        # the Meta app secret (App settings > Basic)
+    instagram_config_id: str = ""    # config_id of the configuration in "API setup with Unified login"
+    instagram_redirect_uri: str = "https://YOUR-NGROK-DOMAIN/api/oauth/instagram/callback"  # Meta requires HTTPS
+    meta_graph_version: str = "v27.0"
 
     # Google OAuth / YouTube Data API v3
     google_client_id: str = ""
@@ -51,7 +52,8 @@ class Settings(BaseSettings):
 
     @property
     def instagram_configured(self) -> bool:
-        return bool(self.instagram_app_id and self.instagram_app_secret)
+        return bool(self.meta_app_id and self.meta_app_secret and self.instagram_config_id
+                    and self.instagram_redirect_uri.startswith("https://") and "YOUR-NGROK-DOMAIN" not in self.instagram_redirect_uri)
 
     @property
     def youtube_configured(self) -> bool:

@@ -60,7 +60,7 @@ export default function SettingsPage() {
           <ul className="divide-y divide-white/[0.05]">
             <Row ok={i.gemini} label="Gemini API" detail="GEMINI_API_KEY — LLM classification with structured JSON output. Falls back to the built-in rule-based analyzer if Gemini fails." />
             <Row ok={i.n8n} label="n8n workflow" detail="N8N_WEBHOOK_URL — routes comment batches through the n8n workflow (n8n/modguard_workflow.json)." />
-            <Row ok={i.instagram} label="Instagram (Meta) OAuth" detail="INSTAGRAM_APP_ID / INSTAGRAM_APP_SECRET — Instagram API with Instagram Login." />
+            <Row ok={i.instagram} label="Instagram (Meta) OAuth" detail="META_APP_ID / META_APP_SECRET / INSTAGRAM_CONFIG_ID + HTTPS redirect — Instagram API with Unified Login." />
             <Row ok={i.youtube} label="Google OAuth / YouTube Data API" detail="GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET — YouTube Data API v3." />
           </ul>
         </Card>

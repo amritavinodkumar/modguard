@@ -68,13 +68,9 @@ def account_token(db: Session, acct: models.ConnectedAccount) -> str:
             fresh = youtube.refresh(rt)
             token = fresh["access_token"]
             acct.access_token_enc, acct.token_expires_at = encrypt(token), fresh["expires_at"]
-        elif acct.platform == "instagram" and exp:
-            if exp < now():
-                raise PlatformError("Instagram token expired (60-day limit). Please reconnect.", 401, True)
-            if exp - now() < timedelta(days=7):
-                fresh = instagram.refresh(token)
-                token = fresh["access_token"]
-                acct.access_token_enc, acct.token_expires_at = encrypt(token), fresh["expires_at"]
+        elif acct.platform == "instagram" and exp and exp < now():
+            # Unified Login system-user tokens normally never expire; if one does, the creator reconnects.
+            raise PlatformError("Instagram access expired. Please reconnect Instagram.", 401, True)
         acct.status, acct.last_error = "connected", None
         db.commit()
         return token

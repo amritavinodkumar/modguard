@@ -10,7 +10,7 @@ import { useAuth } from '../context/AuthContext'
 import { useSync } from '../context/SyncContext'
 
 const META = {
-  instagram: { name: 'Instagram', Glyph: InstagramGlyph, api: 'Instagram API with Instagram Login (Meta)', perms: ['instagram_business_basic — profile & media', 'instagram_business_manage_comments — read, hide & delete comments'], req: 'Requires an Instagram Professional account (Business or Creator).', manage: 'https://www.instagram.com/accounts/manage_access/' },
+  instagram: { name: 'Instagram', Glyph: InstagramGlyph, api: 'Instagram API with Unified Login (Meta)', perms: ['instagram_basic — profile & media', 'instagram_manage_comments — read, hide & delete comments'], req: 'Requires an Instagram professional account (Business or Creator). You sign in on Meta’s page with Instagram or Facebook.', manage: 'https://www.instagram.com/accounts/manage_access/' },
   youtube: { name: 'YouTube', Glyph: YouTubeGlyph, api: 'Google OAuth 2.0 + YouTube Data API v3', perms: ['openid, email, profile — identify your Google account', 'youtube.force-ssl — read comments on your videos & set moderation status'], req: 'Requires a Google account with a YouTube channel.', manage: 'https://myaccount.google.com/permissions' },
 }
 

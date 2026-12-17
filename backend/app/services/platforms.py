@@ -1,8 +1,10 @@
 """
 Official platform API clients.
 
-Instagram: "Instagram API with Instagram Login" (graph.instagram.com) — works for Instagram Professional
-(Business / Creator) accounts only. Scopes: instagram_business_basic, instagram_business_manage_comments.
+Instagram: "Instagram API with Unified Login" (Facebook Login for Business, graph.facebook.com). Meta's recommended
+setup for new apps: the creator logs in with Instagram or Facebook on Meta's own page and picks a business portfolio
+and Instagram professional account. MODGUARD receives a Business Integration System User access token.
+Permissions used: instagram_basic, instagram_manage_comments.
 
 YouTube: Google OAuth 2.0 + YouTube Data API v3. Scope youtube.force-ssl is required to read comment threads on
 your own videos and to call comments.setModerationStatus.
@@ -54,62 +56,57 @@ def _raise_for(r: httpx.Response, platform: str):
 
 # =================================================================== INSTAGRAM
 class Instagram:
-    AUTH_URL = "https://www.instagram.com/oauth/authorize"
-    TOKEN_URL = "https://api.instagram.com/oauth/access_token"
-    SCOPES = ["instagram_business_basic", "instagram_business_manage_comments"]
+    DIALOG_URL = "https://www.facebook.com/dialog/oauth"
+    MEDIA_FIELDS = "id,caption,media_type,permalink,timestamp,comments_count,like_count,thumbnail_url,media_url"
 
     @property
     def graph(self) -> str:
-        return f"https://graph.instagram.com/{settings.instagram_graph_version}"
+        return f"https://graph.facebook.com/{settings.meta_graph_version}"
+
+    def _get(self, c: httpx.Client, path: str, token: str, **params) -> dict:
+        r = c.get(f"{self.graph}/{path}", params={"access_token": token, **params})
+        _raise_for(r, "Instagram")
+        return r.json()
 
     def authorize_url(self, state: str) -> str:
-        q = {"client_id": settings.instagram_app_id, "redirect_uri": settings.instagram_redirect_uri,
-             "response_type": "code", "scope": ",".join(self.SCOPES), "state": state}
-        return f"{self.AUTH_URL}?{urllib.parse.urlencode(q)}"
+        q = {"client_id": settings.meta_app_id, "config_id": settings.instagram_config_id,
+             "redirect_uri": settings.instagram_redirect_uri, "response_type": "code", "state": state,
+             "prompt": "login"}  # always offer both "Log in with Instagram" and "Log in with Facebook"
+        return f"{self.DIALOG_URL}?{urllib.parse.urlencode(q)}"
 
     def exchange_code(self, code: str) -> dict:
+        """Code -> Business Integration System User access token, plus the Instagram account(s) the creator shared."""
         with httpx.Client(timeout=TIMEOUT) as c:
-            r = c.post(self.TOKEN_URL, data={"client_id": settings.instagram_app_id,
-                                             "client_secret": settings.instagram_app_secret,
-                                             "grant_type": "authorization_code",
-                                             "redirect_uri": settings.instagram_redirect_uri, "code": code})
-            _raise_for(r, "Instagram")
-            short = r.json()
-            if "data" in short and isinstance(short["data"], list):
-                short = short["data"][0]
-            # Exchange the 1-hour token for a 60-day long-lived token
-            r2 = c.get("https://graph.instagram.com/access_token",
-                       params={"grant_type": "ig_exchange_token", "client_secret": settings.instagram_app_secret,
-                               "access_token": short["access_token"]})
-            _raise_for(r2, "Instagram")
-            long = r2.json()
-        return {"access_token": long["access_token"], "expires_at": _now() + timedelta(seconds=int(long.get("expires_in", 3600))),
-                "scopes": short.get("permissions", ",".join(self.SCOPES)), "user_id": str(short.get("user_id", ""))}
-
-    def refresh(self, token: str) -> dict:
-        with httpx.Client(timeout=TIMEOUT) as c:
-            r = c.get("https://graph.instagram.com/refresh_access_token",
-                      params={"grant_type": "ig_refresh_token", "access_token": token})
+            r = c.get(f"{self.graph}/oauth/access_token",
+                      params={"client_id": settings.meta_app_id, "client_secret": settings.meta_app_secret,
+                              "redirect_uri": settings.instagram_redirect_uri, "code": code})
             _raise_for(r, "Instagram")
             d = r.json()
-        return {"access_token": d["access_token"], "expires_at": _now() + timedelta(seconds=int(d.get("expires_in", 0)))}
+            token = d["access_token"]
+            accounts = self._get(c, "me/assigned_instagram_accounts", token, fields="id,username").get("data", [])
+            try:
+                business_id = self._get(c, "me", token, fields="client_business_id").get("client_business_id")
+            except PlatformError:
+                business_id = None
+        if not accounts:
+            raise PlatformError("No Instagram professional account was shared with MODGUARD. Try again and select your "
+                                "Instagram account when Meta asks which assets to share.")
+        expires = d.get("expires_in")
+        return {"access_token": token, "accounts": accounts, "business_id": business_id,
+                # System-user tokens from this configuration normally never expire
+                "expires_at": _now() + timedelta(seconds=int(expires)) if expires else None,
+                "scopes": "instagram_basic,instagram_manage_comments"}
 
-    def profile(self, token: str) -> dict:
+    def profile(self, token: str, ig_id: str) -> dict:
         with httpx.Client(timeout=TIMEOUT) as c:
-            r = c.get(f"{self.graph}/me", params={"access_token": token, "fields":
-                      "user_id,username,name,account_type,profile_picture_url,followers_count,media_count"})
-            _raise_for(r, "Instagram")
-            return r.json()
+            return self._get(c, ig_id, token, fields="id,username,name,profile_picture_url,followers_count,media_count")
 
-    def media(self, token: str, limit: int = 25, after: str | None = None) -> dict:
-        params = {"access_token": token, "limit": limit,
-                  "fields": "id,caption,media_type,permalink,timestamp,comments_count,like_count,thumbnail_url,media_url"}
+    def media(self, token: str, ig_id: str, limit: int = 25, after: str | None = None) -> dict:
+        params = {"fields": self.MEDIA_FIELDS, "limit": limit}
         if after:
             params["after"] = after
         with httpx.Client(timeout=TIMEOUT) as c:
-            r = c.get(f"{self.graph}/me/media", params=params)
-            _raise_for(r, "Instagram")
-            d = r.json()
+            d = self._get(c, f"{ig_id}/media", token, **params)
         items = [{"id": m["id"], "title": (m.get("caption") or "Untitled post")[:120], "url": m.get("permalink", ""),
                   "thumbnail": m.get("thumbnail_url") or (m.get("media_url") if m.get("media_type") == "IMAGE" else ""),
                   "published_at": m.get("timestamp"), "comments_count": m.get("comments_count", 0),
@@ -132,15 +129,15 @@ class Instagram:
                                 "author_name": m.get("username") or frm.get("username", ""),
                                 "published_at": m.get("timestamp"), "hidden": m.get("hidden", False)})
                 url = d.get("paging", {}).get("next")
-                params = None  # next URL already contains the query
+                params = None  # the next URL already contains the query
         return out
 
-    def find_media_by_url(self, token: str, post_url: str) -> dict | None:
+    def find_media_by_url(self, token: str, ig_id: str, post_url: str) -> dict | None:
         """The API cannot look up arbitrary posts by URL; we match against the creator's own media."""
         norm = post_url.split("?")[0].rstrip("/")
         after = None
         for _ in range(8):
-            page = self.media(token, limit=50, after=after)
+            page = self.media(token, ig_id, limit=50, after=after)
             for m in page["items"]:
                 if m["url"].split("?")[0].rstrip("/") == norm:
                     return m

@@ -54,7 +54,7 @@ cd backend && .venv/bin/python -m pytest -q
 | Email/password auth, forgot/reset password | ✅ (in development the reset link is shown on screen because no email service is configured) |
 | Quick text test (paste comments, see how they are classified) | ✅ with the built-in **rule-based analyzer** |
 | YouTube login, comment fetching, live auto-sync and moderation | ⚙️ Needs Google credentials (below). Tested with a real channel |
-| Instagram login, fetching and moderation | ⚙️ Needs Meta credentials (below). **Not yet tested with real credentials** |
+| Instagram login, fetching and moderation (Unified Login) | ⚙️ Needs Meta credentials and an HTTPS tunnel (below). Tested against a simulated Meta API only; **not yet tested with real credentials** |
 | Gemini analysis | ⚙️ Needs `GEMINI_API_KEY` |
 | n8n workflow | ⚙️ Needs n8n running and `N8N_WEBHOOK_URL` set |
 
@@ -146,27 +146,31 @@ The backend contract has been tested with a mock webhook. **The workflow itself 
 
 ---
 
-## Instagram (Meta) setup: "Instagram API with Instagram Login"
-Supported accounts: **Instagram Professional accounts (Business or Creator)** only. Personal accounts cannot use this API.
+## Instagram (Meta) setup: "Instagram API with Unified Login"
+New Meta apps only offer **API setup with Unified login** (built on Facebook Login for Business). The creator signs in on Meta's own page with Instagram or Facebook; MODGUARD never sees a password.
 
-1. At https://developers.facebook.com, create an app (type **Business**). Add the **Instagram** product, then choose **API setup with Instagram login**.
-2. Copy the **Instagram App ID** and **Instagram App Secret** from that page. These are *not* the Facebook App ID. Set them in `backend/.env`:
-   * `INSTAGRAM_APP_ID`
-   * `INSTAGRAM_APP_SECRET`
-3. Under **Business login settings → OAuth redirect URIs**, add exactly the value of `INSTAGRAM_REDIRECT_URI`.
-   * Meta may require **HTTPS**. For local testing, expose the backend with a tunnel such as `cloudflared tunnel --url http://localhost:8000` or `ngrok http 8000`.
-   * Then set `INSTAGRAM_REDIRECT_URI=https://<tunnel>/api/oauth/instagram/callback`, and set `BACKEND_URL` to match.
-4. Permissions requested:
-   * `instagram_business_basic`
-   * `instagram_business_manage_comments`
-5. While the app is in development mode:
-   * Go to **App roles → Roles → Instagram testers** and add the Instagram account.
-   * Accept the invite in Instagram (Settings → Apps and websites → Tester invites).
-   * Public use requires Meta **App Review** for these permissions.
-6. Token handling:
-   * The 1-hour token is exchanged for a 60-day long-lived token.
-   * MODGUARD refreshes it automatically when it is within 7 days of expiry.
-   * The token is stored Fernet-encrypted and never sent to the browser.
+Requirements:
+* An **Instagram professional account** (Business or Creator). Personal accounts and Instagram test users cannot be used.
+* The Meta app must belong to a **business portfolio**. No Facebook Page is needed.
+* An **HTTPS** redirect URL. For local use, a free ngrok static domain works: `ngrok http --url=<your-domain>.ngrok-free.app 8000`.
+
+Steps:
+1. At https://developers.facebook.com, create an app, link it to your business portfolio and add the **Instagram** use case. Open **API setup with Unified login**.
+2. **Configure your app → Create new configuration.** The default configuration is fine: it requests an Instagram account and permissions including `instagram_basic` and `instagram_manage_comments`, which is all MODGUARD uses. Click **Use this configuration**.
+3. In **Redirect URL**, enter `https://<your-domain>.ngrok-free.app/api/oauth/instagram/callback` and save.
+4. Copy the **Login URL** shown. The number after `config_id=` is your configuration ID.
+5. **Generate access tokens → Add account**: invite your Instagram account as an **Instagram Tester**, then accept it on instagram.com → Settings → Website permissions → Apps and websites → Tester invites.
+6. Put these in `backend/.env`, then restart the backend:
+   * `META_APP_ID` and `META_APP_SECRET`: from **App settings → Basic**. These are the Meta app's ID and secret, *not* the "Instagram app ID".
+   * `INSTAGRAM_CONFIG_ID`: from step 4.
+   * `INSTAGRAM_REDIRECT_URI`: exactly the URL from step 3.
+7. Keep ngrok running while you connect Instagram on **Connected Accounts**.
+
+Token handling:
+* Meta returns a Business Integration System User access token. With the default configuration it does not expire.
+* It stops working if you remove MODGUARD from your Instagram settings or move the account to another business; MODGUARD then asks you to reconnect.
+* The token is stored Fernet-encrypted and never sent to the browser.
+* Accounts without a role on the Meta app need Meta **App Review** (Advanced Access) before they can connect.
 
 **Capabilities:**
 * Read media and comments on *your own* posts.

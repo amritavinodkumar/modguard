@@ -145,3 +145,77 @@ def test_cleanup_purges_offline_data():
     with SessionLocal() as db:
         assert db.query(models.User).filter_by(email="demo@modguard.local").count() == 0
         assert db.query(models.Comment).filter(models.Comment.source.in_(["sample", "dataset"])).count() == 0
+
+
+# ---------------------------------------------------------------- Instagram (Unified Login), Meta API simulated
+def fake_meta(requests_seen):
+    """httpx transport that answers like graph.facebook.com for one Instagram professional account."""
+    import json as _json
+
+    import httpx
+
+    def handler(req: httpx.Request):
+        requests_seen.append((req.method, req.url.path, dict(req.url.params)))
+        p = req.url.path
+        if p.endswith("/oauth/access_token"):
+            return httpx.Response(200, json={"access_token": "SUAT", "token_type": "bearer"})
+        if p.endswith("/me/assigned_instagram_accounts"):
+            return httpx.Response(200, json={"data": [{"id": "1789", "username": "creator"}]})
+        if p.endswith("/me"):
+            return httpx.Response(200, json={"client_business_id": "555"})
+        if p.endswith("/1789/media"):
+            return httpx.Response(200, json={"data": [{"id": "m1", "caption": "My post", "media_type": "IMAGE",
+                                                       "permalink": "https://www.instagram.com/p/ABC/", "media_url": "x.jpg",
+                                                       "timestamp": "2026-01-01T10:00:00+0000", "comments_count": 6}]})
+        if p.endswith("/1789"):
+            return httpx.Response(200, json={"id": "1789", "username": "creator", "name": "Creator",
+                                             "followers_count": 10, "media_count": 1})
+        if p.endswith("/m1/comments"):
+            return httpx.Response(200, json={"data": [
+                {"id": f"ig{i}", "text": t, "timestamp": "2026-01-01T11:00:00+0000", "username": a,
+                 "from": {"id": f"u{a}", "username": a}, "hidden": False} for i, (t, a) in enumerate(COMMENTS)]})
+        if req.method in ("POST", "DELETE") and p.split("/")[-1].startswith("ig"):
+            return httpx.Response(200, json={"success": True})
+        return httpx.Response(404, content=_json.dumps({"error": {"message": f"unexpected {p}"}}))
+    return httpx.MockTransport(handler)
+
+
+def test_instagram_unified_login_connect_sync_and_moderate(monkeypatch):
+    from urllib.parse import parse_qs, urlparse
+
+    import httpx
+
+    from app.config import get_settings
+    from app.services import platforms
+
+    s = get_settings()
+    for k, v in {"meta_app_id": "123", "meta_app_secret": "shh", "instagram_config_id": "cfg9",
+                 "instagram_redirect_uri": "https://example.ngrok-free.app/api/oauth/instagram/callback"}.items():
+        monkeypatch.setattr(s, k, v)
+    seen = []
+    transport = fake_meta(seen)
+    real_client = httpx.Client
+    monkeypatch.setattr(platforms.httpx, "Client", lambda **kw: real_client(transport=transport, **kw))
+
+    h = register("ig@example.com")
+    r = c.get("/api/oauth/instagram/start?purpose=connect", headers=h)
+    assert r.status_code == 200, r.text
+    url = urlparse(r.json()["authorize_url"])
+    q = parse_qs(url.query)
+    assert url.netloc == "www.facebook.com" and q["config_id"] == ["cfg9"] and q["client_id"] == ["123"]
+    assert "shh" not in r.json()["authorize_url"]  # the app secret never leaves the backend
+
+    r = c.get(f"/api/oauth/instagram/callback?code=abc&state={q['state'][0]}", follow_redirects=False)
+    assert r.status_code == 302 and "connected=instagram" in r.headers["location"], r.headers["location"]
+    tok_req = next(x for x in seen if x[1].endswith("/oauth/access_token"))
+    assert tok_req[1].startswith("/v27.0/") and tok_req[2]["client_secret"] == "shh" and tok_req[2]["code"] == "abc"
+    acct = c.get("/api/accounts", headers=h).json()
+    assert any(a["platform"] == "instagram" and a["username"] == "creator" for a in acct["accounts"])
+
+    r = c.post("/api/accounts/sync", headers=h).json()
+    assert r["new"] == 6 and r["accounts"][0]["error"] is None
+    spam = [x["id"] for x in c.get("/api/comments?category=spam&limit=5", headers=h).json()["items"]]
+    r = c.post("/api/moderation/actions", headers=h, json={"comment_ids": spam[:1], "action": "hide", "confirm": True}).json()
+    assert r["succeeded"][0]["execution"] == "platform"
+    hide = [x for x in seen if x[0] == "POST"][-1]
+    assert hide[2]["hide"] == "true" and hide[1].startswith("/v27.0/ig")

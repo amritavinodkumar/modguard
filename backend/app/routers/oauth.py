@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/oauth", tags=["oauth"])
 settings = get_settings()
 
 SETUP_HINT = {
-    "instagram": "Instagram login is not configured. Set INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET in backend/.env (see README → Meta setup).",
+    "instagram": "Instagram login is not configured. Set META_APP_ID, META_APP_SECRET, INSTAGRAM_CONFIG_ID and an HTTPS INSTAGRAM_REDIRECT_URI in backend/.env (see README → Meta setup).",
     "youtube": "YouTube login is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in backend/.env (see README → Google setup).",
 }
 
@@ -76,12 +76,12 @@ def callback(platform: str, code: str | None = None, state: str | None = None, e
     try:
         if platform == "instagram":
             tok = instagram.exchange_code(code)
-            prof = instagram.profile(tok["access_token"])
-            if prof.get("account_type") not in (None, "BUSINESS", "MEDIA_CREATOR", "CREATOR"):
-                raise PlatformError("Only Instagram Business or Creator (professional) accounts are supported.")
-            info = {"external_id": str(prof.get("user_id") or prof.get("id") or tok["user_id"]),
+            # MODGUARD manages one Instagram account per user: the first one the creator shared
+            ig_id = str(tok["accounts"][0]["id"])
+            prof = instagram.profile(tok["access_token"], ig_id)
+            info = {"external_id": ig_id,
                     "username": prof.get("username", ""), "display_name": prof.get("name") or prof.get("username", ""),
-                    "profile_picture": prof.get("profile_picture_url", ""), "account_type": prof.get("account_type", ""),
+                    "profile_picture": prof.get("profile_picture_url", ""), "account_type": "professional",
                     "followers": prof.get("followers_count"), "media_count": prof.get("media_count"), "email": None}
         else:
             tok = youtube.exchange_code(code, st.code_verifier)

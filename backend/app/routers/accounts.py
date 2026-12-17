@@ -56,7 +56,7 @@ def disconnect(platform: str, user=Depends(get_current_user), db: Session = Depe
                 pass
     db.delete(a)
     db.commit()
-    note = ("Instagram access removed from MODGUARD. You can also remove the app in Instagram → Settings → Website permissions."
+    note = ("Instagram access removed from MODGUARD. To fully revoke it, remove MODGUARD in Instagram → Settings → Website permissions → Apps and websites (or in Meta Business Suite)."
             if platform == "instagram" else "Google access revoked and removed from MODGUARD.")
     return {"message": note}
 
@@ -67,7 +67,7 @@ def refresh_profile(platform: str, user=Depends(get_current_user), db: Session =
     try:
         tok = account_token(db, a)
         if platform == "instagram":
-            p = instagram.profile(tok)
+            p = instagram.profile(tok, a.external_id)
             a.username, a.display_name = p.get("username", a.username), p.get("name") or a.display_name
             a.followers, a.media_count = p.get("followers_count"), p.get("media_count")
             a.profile_picture = p.get("profile_picture_url", a.profile_picture)
@@ -88,7 +88,7 @@ def media(platform: str, cursor: str | None = None, user=Depends(get_current_use
     try:
         tok = account_token(db, a)
         if platform == "instagram":
-            return instagram.media(tok, after=cursor)
+            return instagram.media(tok, a.external_id, after=cursor)
         ch = youtube.channel(tok)
         if not ch or not ch.get("uploads"):
             return {"items": [], "next": None}
@@ -113,10 +113,10 @@ def fetch_comments(body: FetchIn, user=Depends(get_current_user), db: Session = 
         if body.platform == "instagram":
             meta = None
             if body.media_id:
-                page = instagram.media(tok, limit=50)
+                page = instagram.media(tok, a.external_id, limit=50)
                 meta = next((m for m in page["items"] if m["id"] == body.media_id), {"id": body.media_id, "title": "", "url": ""})
             elif body.url:
-                meta = instagram.find_media_by_url(tok, body.url)
+                meta = instagram.find_media_by_url(tok, a.external_id, body.url)
                 if not meta:
                     raise HTTPException(404, "That post was not found among your account's media. The Instagram API only allows reading comments on your own professional account's posts.")
             else:
@@ -185,7 +185,7 @@ def sync(user=Depends(get_current_user), db: Session = Depends(get_db)):
                 ch = youtube.channel(tok)
                 recent = youtube.videos(tok, ch["uploads"])["items"][:SYNC_RECENT_UPLOADS] if ch and ch.get("uploads") else []
             else:
-                recent = instagram.media(tok, limit=SYNC_RECENT_UPLOADS)["items"]
+                recent = instagram.media(tok, a.external_id, limit=SYNC_RECENT_UPLOADS)["items"]
             tracked = db.scalars(select(models.Post).where(models.Post.user_id == user.id, models.Post.source == a.platform)
                                  .order_by(models.Post.created_at.desc()).limit(SYNC_MAX_POSTS)).all()
             metas, seen = [], set()
