@@ -33,12 +33,12 @@ function AccountCard({ platform, acct, configured, onChange }) {
     try { await api(`/accounts/${platform}/refresh`, { method: 'POST' }); toast('Account details refreshed'); onChange() } catch (e) { toast(e.message, 'error'); onChange() } finally { setBusy('') }
   }
   const status = acct?.status
-  const glow = platform === 'instagram' ? 'from-accent-pink/40' : 'from-[#fb7185]/40'
+  const glow = platform === 'instagram' ? 'from-accent-pink/40' : 'from-rose/40'
   return (
     <Card className="card-lift overflow-hidden">
       <span className={`pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-gradient-to-br ${glow} to-transparent blur-3xl ${acct ? 'opacity-70' : 'opacity-30'}`} />
       <div className="relative flex items-start gap-4">
-        <span className={`rounded-2xl bg-white/[0.05] p-3 ring-1 ring-inset ring-white/10 ${platform === 'instagram' ? 'text-accent-pink' : 'text-[#fda4af]'}`}><m.Glyph size={24} /></span>
+        <span className={`rounded-2xl bg-white/[0.05] p-3 ring-1 ring-inset ring-white/10 ${platform === 'instagram' ? 'text-accent-pink' : 'text-bad'}`}><m.Glyph size={24} /></span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold">{m.name}</h2>
@@ -112,7 +112,7 @@ export default function Accounts() {
   const by = Object.fromEntries(d.accounts.map((a) => [a.platform, a]))
   return (
     <div className="stagger">
-      <PageHeader eyebrow="Configure" title="Connected Accounts" subtitle="Link Instagram and YouTube with their official sign-in. Once connected, new comments on your latest posts are synced and analysed automatically every few minutes." />
+      <PageHeader eyebrow="Configure" title="Connected Accounts" subtitle="Link Instagram and YouTube with their official sign-in. Once connected, MODGUARD checks your latest posts for new comments and analyses them automatically every few minutes, even while this website is closed." />
       <div className="grid gap-4 lg:grid-cols-2">
         <AccountCard platform="instagram" acct={by.instagram} configured={d.configured.instagram} onChange={load} />
         <AccountCard platform="youtube" acct={by.youtube} configured={d.configured.youtube} onChange={load} />

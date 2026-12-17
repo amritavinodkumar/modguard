@@ -9,17 +9,17 @@ export const SEVERITIES = ['none', 'low', 'medium', 'high', 'critical']
 
 // Status-style chips (reserved for severity / risk); always paired with a text label.
 const NEUTRAL = 'bg-white/[0.04] text-mist-300 ring-white/10'
-const CYAN = 'bg-accent-cyan/10 text-[#a5f3fc] ring-accent-cyan/30'
-const LAV = 'bg-accent-lavender/10 text-[#ddd6fe] ring-accent-lavender/30'
+const CYAN = 'bg-accent-cyan/10 text-tint-cyan ring-accent-cyan/30'
+const LAV = 'bg-accent-lavender/10 text-tint-lav ring-accent-lavender/30'
 const AMBER = 'bg-warn/10 text-warn ring-warn/30'
-const ORANGE = 'bg-[#fdba74]/10 text-[#fdba74] ring-[#fdba74]/30'
+const ORANGE = 'bg-orange/10 text-orange ring-orange/30'
 const ROSE = 'bg-bad/10 text-bad ring-bad/30'
-const CRIT = 'bg-[#f43f5e]/20 text-[#ffc2cd] ring-[#f43f5e]/50'
+const CRIT = 'bg-danger/20 text-tint-rose ring-danger/50'
 export const SEVERITY_STYLE = { none: NEUTRAL, low: CYAN, medium: AMBER, high: ROSE, critical: CRIT }
 export const SENTIMENT_STYLE = {
   positive: 'bg-good/10 text-good ring-good/30',
   neutral: NEUTRAL,
-  negative: 'bg-accent-pink/10 text-[#fbcfe8] ring-accent-pink/30',
+  negative: 'bg-accent-pink/10 text-tint-pink ring-accent-pink/30',
 }
 export const CATEGORY_STYLE = (c) =>
   ['threat', 'hate_speech'].includes(c) ? CRIT

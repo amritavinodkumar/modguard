@@ -1,4 +1,6 @@
 import logging
+import threading
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -6,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .config import get_settings
-from .database import Base, engine
+from .database import Base, engine, ensure_schema
 from . import models  # noqa: F401  (register tables)
 from .routers import accounts, auth, comments, insights, oauth
 from .services.analyzer import engine_status
@@ -15,9 +17,57 @@ from .services.cleanup import purge_offline_data
 logging.basicConfig(level=logging.INFO)
 settings = get_settings()
 Base.metadata.create_all(bind=engine)
+ensure_schema()
 purge_offline_data()
 
-app = FastAPI(title="MODGUARD API", version="0.1.0",
+log = logging.getLogger("modguard.autosync")
+
+
+def run_auto_sync_once() -> int:
+    """One pass of the background job over every user with a connected account. Returns new comments analysed."""
+    from sqlalchemy import select
+
+    from .database import SessionLocal
+    from .routers.accounts import sync_user
+    total = 0
+    with SessionLocal() as db:
+        for uid in db.scalars(select(models.ConnectedAccount.user_id).distinct()).all():
+            user = db.get(models.User, uid)
+            if not user:
+                continue
+            try:
+                r = sync_user(db, user, background=True)
+                total += r.get("new", 0)
+                if r.get("new"):
+                    log.info("auto-sync user %s: %s new comment(s) analysed", uid, r["new"])
+            except Exception:  # noqa: BLE001
+                db.rollback()
+                log.exception("auto-sync failed for user %s", uid)
+    return total
+
+
+def _auto_sync_loop(stop: threading.Event, minutes: int) -> None:
+    """Background job: keeps every connected account synced and analysed while the server runs."""
+    if stop.wait(60):  # let the server finish starting first
+        return
+    while not stop.is_set():
+        run_auto_sync_once()
+        if stop.wait(minutes * 60):
+            return
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    stop = threading.Event()
+    if settings.auto_sync_minutes > 0:
+        threading.Thread(target=_auto_sync_loop, args=(stop, settings.auto_sync_minutes), daemon=True,
+                         name="modguard-auto-sync").start()
+        log.info("Auto-sync on: every %s minutes", settings.auto_sync_minutes)
+    yield
+    stop.set()
+
+
+app = FastAPI(title="MODGUARD API", version="0.1.0", lifespan=lifespan,
               description="AI-powered social media community protection and intelligence platform")
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_credentials=True,
                    allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type"])

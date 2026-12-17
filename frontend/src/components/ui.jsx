@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import { Loader2, X, Inbox } from 'lucide-react'
+import { Loader2, X, Inbox, Moon, Sun } from 'lucide-react'
+import { useChartInk, useTheme } from '../context/ThemeContext'
 import { CATEGORY_LABEL, CATEGORY_STYLE, SENTIMENT_STYLE, SEVERITY_STYLE, titleCase } from '../lib/format'
 import { useCountUp } from '../hooks/useCountUp'
 
@@ -75,8 +76,8 @@ export const CategoryBadge = ({ value }) => value ? <span className={`chip ${CAT
 
 export function PlatformBadge({ platform }) {
   const label = { instagram: 'Instagram', youtube: 'YouTube' }[platform] || titleCase(platform)
-  const color = platform === 'instagram' ? 'bg-accent-pink/10 text-[#fbcfe8] ring-accent-pink/30'
-    : platform === 'youtube' ? 'bg-[#fb7185]/10 text-[#fecdd3] ring-[#fb7185]/30' : 'bg-white/[0.04] text-mist-300 ring-white/10'
+  const color = platform === 'instagram' ? 'bg-accent-pink/10 text-tint-pink ring-accent-pink/30'
+    : platform === 'youtube' ? 'bg-rose/10 text-tint-rose ring-rose/30' : 'bg-white/[0.04] text-mist-300 ring-white/10'
   return <span className={`chip ${color}`}>{label}</span>
 }
 
@@ -137,7 +138,7 @@ export function Toggle({ checked, onChange, label, description }) {
       </span>
       <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)}
         className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition-all duration-300 ${checked ? 'border-white/20 bg-gradient-to-r from-accent-cyan/55 via-accent-lavender/55 to-accent-pink/55 shadow-[0_0_16px_-4px_rgba(196,181,253,0.7)]' : 'border-white/10 bg-white/[0.06]'}`}>
-        <span className={`absolute top-0.5 h-[18px] w-[18px] rounded-full bg-white shadow-md transition-transform duration-300 ${checked ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
+        <span className={`absolute top-0.5 h-[18px] w-[18px] rounded-full bg-[#ffffff] shadow-md transition-transform duration-300 ${checked ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
       </button>
     </label>
   )
@@ -187,12 +188,13 @@ export function HealthRing({ score, size = 132 }) {
   const r = (size - 16) / 2, c = 2 * Math.PI * r
   const p = Math.max(0, Math.min(100, useCountUp(score || 0, 1200)))
   const s = score || 0
-  const color = s >= 70 ? '#5eead4' : s >= 45 ? '#fcd34d' : '#fda4af'
+  const ink = useChartInk()
+  const color = s >= 70 ? ink.good : s >= 45 ? ink.warn : ink.bad
   const label = s >= 70 ? 'Healthy' : s >= 45 ? 'Needs attention' : 'At risk'
   return (
     <div className="flex flex-col items-center">
       <svg width={size} height={size} role="img" aria-label={`Community health ${s} out of 100, ${label}`} style={{ filter: `drop-shadow(0 0 14px ${color}40)` }}>
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(255,255,255,0.07)" strokeWidth="9" fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke={ink.track} strokeWidth="9" fill="none" />
         <circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth="9" fill="none" strokeLinecap="round"
           strokeDasharray={c} strokeDashoffset={c * (1 - p / 100)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
         <text x="50%" y="47%" textAnchor="middle" dominantBaseline="middle" className="fill-mist-100" style={{ fontSize: size / 3.6, fontWeight: 600 }}>{p}</text>
@@ -200,5 +202,20 @@ export function HealthRing({ score, size = 132 }) {
       </svg>
       <span className="mt-1.5 text-xs font-medium" style={{ color }}>{label}</span>
     </div>
+  )
+}
+
+// Pill switch between dark and light mode. The choice is saved on this device.
+export function ThemeToggle({ className = '' }) {
+  const { theme, toggle } = useTheme()
+  const light = theme === 'light'
+  return (
+    <button type="button" onClick={toggle} role="switch" aria-checked={light}
+      aria-label={light ? 'Switch to dark mode' : 'Switch to light mode'} title={light ? 'Switch to dark mode' : 'Switch to light mode'}
+      className={`group relative inline-flex h-9 w-[68px] shrink-0 items-center rounded-full border border-white/10 bg-white/[0.05] p-1 backdrop-blur transition-colors hover:border-accent-lavender/40 ${className}`}>
+      <span className={`absolute top-1 h-7 w-7 rounded-full bg-gradient-to-br from-accent-cyan/50 via-accent-lavender/50 to-accent-pink/50 shadow-soft ring-1 ring-inset ring-white/20 transition-transform duration-300 ease-out ${light ? 'translate-x-[30px]' : 'translate-x-0'}`} />
+      <Moon size={14} className={`relative z-10 ml-[7px] transition-colors ${light ? 'text-mist-500' : 'text-mist-100'}`} />
+      <Sun size={14} className={`relative z-10 ml-[17px] transition-colors ${light ? 'text-mist-100' : 'text-mist-500'}`} />
+    </button>
   )
 }

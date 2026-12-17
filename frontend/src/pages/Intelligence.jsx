@@ -88,7 +88,7 @@ export default function Intelligence() {
                 {d.similar_clusters.map((c, i) => (
                   <li key={i} className="row-hover px-5 py-4">
                     <p className="text-sm text-mist-100">“{c.example}”</p>
-                    <p className="mt-1 text-xs text-mist-400">{c.size} similar comments · {c.distinct_authors} account(s) · {c.posts_affected} post(s) · spread over {c.time_span_minutes >= 120 ? `${Math.round(c.time_span_minutes / 60)} h` : `${c.time_span_minutes} min`}</p>
+                    <p className="mt-1 text-xs text-mist-400">{c.size} similar comments · {c.distinct_authors} account(s) · {c.posts_affected} post(s) · {c.time_span_minutes < 1 ? 'posted at the same time' : `spread over ${c.time_span_minutes >= 120 ? `${Math.round(c.time_span_minutes / 60)} h` : `${c.time_span_minutes} min`}`}</p>
                     <Evidence items={c.evidence} />
                   </li>
                 ))}

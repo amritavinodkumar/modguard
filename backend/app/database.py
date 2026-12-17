@@ -23,6 +23,17 @@ class Base(DeclarativeBase):
     pass
 
 
+def ensure_schema() -> None:
+    """Tiny forward-only migration for databases created by older MODGUARD versions
+    (create_all() adds new tables but never new columns)."""
+    from sqlalchemy import inspect, text
+    cols = {c["name"] for c in inspect(engine).get_columns("users")}
+    with engine.begin() as conn:
+        if "username" not in cols:
+            conn.execute(text("ALTER TABLE users ADD COLUMN username VARCHAR(40)"))
+        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_username ON users (username)"))
+
+
 def get_db():
     db = SessionLocal()
     try:

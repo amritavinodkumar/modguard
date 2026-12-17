@@ -36,8 +36,11 @@ def analyze_comments(db: Session, user: models.User, comments: list[models.Comme
     if not comments:
         return {"analyzed": 0, "engine": analyzer.engine_status()["active"], "warnings": []}
     prefs = get_prefs(db, user)
+    titles = dict(db.execute(select(models.Post.id, models.Post.title)
+                             .where(models.Post.id.in_({c.post_id for c in comments}))).all())
     items = [{"id": str(c.id), "text": c.text, "post_id": c.post_id, "author_id": c.author_id,
-              "platform": c.platform, "language": c.language} for c in comments]
+              "platform": c.platform, "language": c.language, "post": (titles.get(c.post_id) or "")[:150]}
+             for c in comments]
     results, engine, warnings = analyzer.analyze_batch(items, prefs)
     for c in comments:
         r = results[str(c.id)]

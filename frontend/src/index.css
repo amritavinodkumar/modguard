@@ -1,12 +1,43 @@
+/* ---------- theme tokens (RGB channels). Dark is the default; <html class="light"> switches. ---------- */
+:root {
+  --white: 255 255 255; --black: 0 0 0;
+  --ink-950: 4 4 6; --ink-900: 7 7 10; --ink-850: 11 11 15; --ink-800: 16 16 21; --ink-700: 23 23 30; --ink-600: 34 34 43; --ink-500: 48 48 59;
+  --mist-100: 242 242 246; --mist-200: 214 214 222; --mist-300: 169 169 182; --mist-400: 131 131 145; --mist-500: 98 98 111;
+  --cyan: 103 232 249; --lavender: 196 181 253; --pink: 249 168 212;
+  --tint-cyan: 165 243 252; --tint-lav: 221 214 254; --tint-pink: 251 207 232; --tint-rose: 254 205 211;
+  --good: 94 234 212; --warn: 252 211 77; --bad: 253 164 175; --orange: 253 186 116; --rose: 251 113 133; --danger: 244 63 94;
+  --card-a: rgba(24,24,31,0.72); --card-b: rgba(14,14,19,0.72);
+  --shadow-card: inset 0 1px 0 0 rgba(255,255,255,0.06), 0 1px 2px rgba(0,0,0,0.6), 0 18px 40px -20px rgba(0,0,0,0.9);
+  --shadow-soft: inset 0 1px 0 0 rgba(255,255,255,0.06), 0 1px 2px rgba(0,0,0,0.5);
+  --gradient-text: linear-gradient(100deg, #67e8f9, #c4b5fd 45%, #f9a8d4);
+  --btn-text-shadow: 0 1px 2px rgba(0,0,0,0.35);
+  color-scheme: dark;
+}
+html.light {
+  --white: 24 24 40; --black: 255 255 255;
+  --ink-950: 236 237 243; --ink-900: 245 246 250; --ink-850: 255 255 255; --ink-800: 241 242 247; --ink-700: 230 231 238; --ink-600: 217 218 227; --ink-500: 197 198 210;
+  --mist-100: 17 17 24; --mist-200: 42 42 53; --mist-300: 71 71 86; --mist-400: 95 95 110; --mist-500: 112 112 127;
+  --cyan: 8 145 178; --lavender: 124 58 237; --pink: 219 39 119;
+  --tint-cyan: 14 116 144; --tint-lav: 109 40 217; --tint-pink: 190 24 93; --tint-rose: 190 18 60;
+  --good: 15 118 110; --warn: 180 83 9; --bad: 190 18 60; --orange: 194 65 12; --rose: 225 29 72; --danger: 225 29 72;
+  --card-a: rgba(255,255,255,0.86); --card-b: rgba(250,250,253,0.86);
+  --shadow-card: inset 0 1px 0 0 rgba(255,255,255,0.9), 0 1px 2px rgba(16,16,40,0.06), 0 14px 34px -20px rgba(16,16,40,0.22);
+  --shadow-soft: 0 1px 2px rgba(16,16,40,0.08);
+  --gradient-text: linear-gradient(100deg, #0891b2, #7c3aed 45%, #db2777);
+  --btn-text-shadow: none;
+  color-scheme: light;
+}
+/* smooth cross-fade when the theme is switched */
+html.theme-switching, html.theme-switching * { transition: background-color .35s ease, border-color .35s ease, color .35s ease, fill .35s ease !important; }
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  html { color-scheme: dark; }
   body { @apply bg-ink-900 text-mist-100 antialiased; font-feature-settings: 'cv11', 'ss01'; }
   ::selection { background: rgba(196,181,253,0.45); }
-  * { scrollbar-width: thin; scrollbar-color: #30303b transparent; }
+  * { scrollbar-width: thin; scrollbar-color: rgb(var(--ink-500)) transparent; }
   :focus-visible { outline: none; }
 }
 
@@ -16,7 +47,7 @@
     @apply relative min-w-0 rounded-2xl border border-white/[0.07] shadow-card backdrop-blur-xl transition-[border-color,box-shadow,transform] duration-300;
     background:
       radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), rgba(196,181,253,0.10), rgba(103,232,249,0.04) 35%, transparent 60%),
-      linear-gradient(180deg, rgba(24,24,31,0.72), rgba(14,14,19,0.72));
+      linear-gradient(180deg, var(--card-a), var(--card-b));
   }
   .card:hover { border-color: rgba(196,181,253,0.16); }
   .card-lift:hover { transform: translateY(-4px); box-shadow: 0 0 0 1px rgba(196,181,253,0.25), 0 10px 40px -12px rgba(196,181,253,0.35), 0 4px 18px -8px rgba(103,232,249,0.25); }
@@ -29,12 +60,12 @@
   .btn-primary {
     @apply btn border border-white/20 font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_24px_-10px_rgba(196,181,253,0.7)] hover:-translate-y-0.5 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_12px_32px_-10px_rgba(249,168,212,0.65)];
     background-image: linear-gradient(110deg, rgba(103,232,249,0.55), rgba(196,181,253,0.55) 35%, rgba(249,168,212,0.55) 65%, rgba(103,232,249,0.55));
-    background-size: 200% 100%; text-shadow: 0 1px 2px rgba(0,0,0,0.35);
+    background-size: 200% 100%; text-shadow: var(--btn-text-shadow);
   }
   .btn-primary:hover { animation: sheen 3s linear infinite; }
   .btn-secondary { @apply btn border border-white/10 bg-white/[0.05] text-mist-100 backdrop-blur hover:-translate-y-0.5 hover:border-accent-lavender/40 hover:bg-accent-lavender/[0.08]; }
   .btn-ghost { @apply btn text-mist-300 hover:bg-white/[0.06] hover:text-mist-100; }
-  .btn-danger { @apply btn border border-[#fda4af]/40 bg-[#f43f5e]/50 font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_8px_24px_-10px_rgba(244,63,94,0.7)] hover:-translate-y-0.5 hover:bg-[#f43f5e]/60; }
+  .btn-danger { @apply btn border border-bad/40 bg-danger/50 font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_8px_24px_-10px_rgba(244,63,94,0.7)] hover:-translate-y-0.5 hover:bg-danger/60; }
   .btn-sm { @apply px-3 py-1.5 text-xs; }
 
   /* ---------- form controls ---------- */
@@ -43,7 +74,7 @@
 
   /* ---------- type ---------- */
   .h-page { @apply text-2xl font-semibold tracking-tight text-mist-100; }
-  .text-gradient { @apply bg-clip-text text-transparent; background-image: linear-gradient(100deg, #67e8f9, #c4b5fd 45%, #f9a8d4); }
+  .text-gradient { @apply bg-clip-text text-transparent; background-image: var(--gradient-text); }
   .muted { @apply text-mist-400; }
   .link { @apply font-medium text-accent-lavender transition-colors hover:text-accent-pink; }
   .eyebrow { @apply text-[10px] font-semibold uppercase tracking-[0.16em] text-mist-500; }
@@ -60,7 +91,7 @@
   .tab-active { @apply bg-gradient-to-r from-accent-cyan/25 via-accent-lavender/25 to-accent-pink/25 text-mist-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] ring-1 ring-inset ring-white/10; }
 
   /* ---------- loading skeleton ---------- */
-  .skeleton { @apply animate-shimmer rounded-xl; background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%); background-size: 200% 100%; }
+  .skeleton { @apply animate-shimmer rounded-xl; background: linear-gradient(90deg, rgb(var(--white) / 0.03) 25%, rgb(var(--white) / 0.08) 50%, rgb(var(--white) / 0.03) 75%); background-size: 200% 100%; }
 }
 
 /* page entrance: children rise in one after another */
@@ -71,10 +102,10 @@
 .stagger > *:nth-child(6) { animation-delay: .25s } .stagger > *:nth-child(n+7) { animation-delay: .3s }
 
 /* live indicator */
-.live-dot { position: relative; display: inline-flex; height: 8px; width: 8px; border-radius: 9999px; background: #5eead4; }
+.live-dot { position: relative; display: inline-flex; height: 8px; width: 8px; border-radius: 9999px; background: rgb(var(--good)); }
 .live-dot::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: ping 1.8s cubic-bezier(0,0,.2,1) infinite; }
-.live-dot.off { background: #62626f; } .live-dot.off::after { animation: none; }
-.live-dot.busy { background: #c4b5fd; }
+.live-dot.off { background: rgb(var(--mist-500)); } .live-dot.off::after { animation: none; }
+.live-dot.busy { background: rgb(var(--lavender)); }
 @keyframes ping { 75%, 100% { transform: scale(2.6); opacity: 0; } }
 @keyframes sheen { from { background-position: 0% 50% } to { background-position: 200% 50% } }
 

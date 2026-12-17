@@ -267,3 +267,94 @@ def test_connecting_moves_platform_account_between_modguard_users(monkeypatch):
     assert c.get("/api/accounts", headers=h_old).json()["accounts"] == []
     assert c.get("/api/comments", headers=h_new).json()["total"] == 6
     assert c.get("/api/comments", headers=h_old).json()["total"] == 0
+
+
+def test_username_login_and_sign_in_details():
+    r = c.post("/api/auth/register", json={"name": "Una", "email": "una@example.com", "username": "@Una.Creates", "password": "secret123"})
+    assert r.status_code == 200, r.text
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    assert r.json()["user"]["username"] == "una.creates" and r.json()["user"]["has_password"]
+    # sign in with username (any case, optional @) or email
+    for ident in ("una.creates", "@UNA.creates", "UNA@example.com"):
+        assert c.post("/api/auth/login", json={"identifier": ident, "password": "secret123"}).status_code == 200, ident
+    assert c.post("/api/auth/login", json={"email": "una@example.com", "password": "secret123"}).status_code == 200  # old clients
+    assert c.post("/api/auth/login", json={"identifier": "una.creates", "password": "nope"}).status_code == 401
+    assert c.post("/api/auth/register", json={"name": "Xa", "email": "x2@example.com", "username": "una.creates", "password": "secret123"}).status_code == 409
+    assert c.post("/api/auth/register", json={"name": "Xa", "email": "x3@example.com", "username": "a b", "password": "secret123"}).status_code == 422
+    # rename, then change password with the current one
+    assert c.put("/api/auth/profile", headers=h, json={"name": "Una", "username": "una_live"}).json()["username"] == "una_live"
+    assert c.put("/api/auth/password", headers=h, json={"current_password": "wrong", "new_password": "newpass123"}).status_code == 400
+    assert c.put("/api/auth/password", headers=h, json={"current_password": "secret123", "new_password": "newpass123"}).status_code == 200
+    assert c.post("/api/auth/login", json={"identifier": "una_live", "password": "newpass123"}).status_code == 200
+
+
+def test_platform_only_account_can_add_username_and_password():
+    """Someone who signed up with Instagram (no email) can add a username + password and sign in directly."""
+    from app import models
+    from app.database import SessionLocal
+    from app.security import create_access_token
+    with SessionLocal() as db:
+        u = models.User(name="IG person", auth_provider="instagram")
+        db.add(u)
+        db.commit()
+        h = {"Authorization": f"Bearer {create_access_token(u.id)}"}
+    me = c.get("/api/auth/me", headers=h).json()
+    assert me["has_password"] is False and me["email"] is None
+    assert c.put("/api/auth/password", headers=h, json={"new_password": "secret123"}).status_code == 422  # nothing to sign in with yet
+    assert c.put("/api/auth/profile", headers=h, json={"name": "IG person", "username": "igperson"}).status_code == 200
+    assert c.put("/api/auth/password", headers=h, json={"new_password": "secret123"}).status_code == 200
+    assert c.post("/api/auth/login", json={"identifier": "igperson", "password": "secret123"}).status_code == 200
+
+
+def test_rule_analyzer_on_tricky_comments():
+    """Sarcasm, jokes, backhanded compliments and indirect put-downs (hand-written examples, not real data)."""
+    from app.services.heuristic import analyze_one
+    from tests.tricky_cases import CASES, HARMFUL, OK
+    misses = [(t, analyze_one(t)["category"]) for t, want in CASES if analyze_one(t)["category"] not in want]
+    assert not misses, misses
+    friendly = [t for t, want in CASES if want <= OK]
+    assert not [t for t in friendly if analyze_one(t)["category"] in HARMFUL]  # no friendly comment flagged as harassment
+
+
+def test_background_auto_sync_and_overlap_guard(monkeypatch):
+    """The server-side job syncs accounts with nobody logged in; a second sync for the same user is skipped, not doubled."""
+    from app import models
+    from app.database import SessionLocal
+    from app.main import run_auto_sync_once
+    from app.routers import accounts
+
+    from sqlalchemy import delete
+    with SessionLocal() as db:  # isolate from earlier tests that reuse the fake channel
+        for m in (models.ModerationAction, models.Comment, models.Post):
+            db.execute(delete(m).where(m.source == "youtube"))
+        db.execute(delete(models.ConnectedAccount))
+        db.commit()
+    h, fake = connect_youtube("auto@example.com", monkeypatch)
+    assert run_auto_sync_once() == 6
+    assert c.get("/api/comments", headers=h).json()["total"] == 6
+    assert run_auto_sync_once() == 0  # nothing new the second time
+
+    uid = c.get("/api/auth/me", headers=h).json()["id"]
+    accounts._syncing.add(uid)  # pretend a sync is already running for this user
+    try:
+        assert c.post("/api/accounts/sync", headers=h).json().get("skipped") is True
+    finally:
+        accounts._syncing.discard(uid)
+
+    with SessionLocal() as db:  # an expired connection is skipped by the background job instead of retried
+        db.query(models.ConnectedAccount).filter_by(user_id=uid).update({"status": "expired", "last_error": "Reconnect"})
+        db.commit()
+    fake.calls.clear()
+    with SessionLocal() as db:
+        r = accounts.sync_user(db, db.get(models.User, uid), background=True)
+    assert r["accounts"][0]["error"] == "Reconnect" and r["accounts"][0]["posts_checked"] == 0
+
+
+def test_sync_survives_network_error(monkeypatch):
+    h, fake = connect_youtube("flaky@example.com", monkeypatch)
+    import httpx
+    def boom(*a, **k):
+        raise httpx.ConnectError("offline")
+    monkeypatch.setattr(fake, "channel", boom)
+    r = c.post("/api/accounts/sync", headers=h)
+    assert r.status_code == 200 and "Could not reach YouTube" in r.json()["accounts"][0]["error"]

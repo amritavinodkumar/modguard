@@ -20,16 +20,26 @@ export default function SettingsPage() {
   const nav = useNavigate()
   const [health, setHealth] = useState(null)
   const [name, setName] = useState(user.name)
+  const [username, setUsername] = useState(user.username || '')
+  const [email, setEmail] = useState(user.email || '')
   const [pw, setPw] = useState({ current_password: '', new_password: '' })
   const [err, setErr] = useState(''), [busy, setBusy] = useState(''), [del, setDel] = useState(false)
   useEffect(() => { api('/health').then(setHealth).catch(() => {}) }, [])
 
-  const saveName = async () => { setBusy('name'); try { setUser(await api('/auth/profile', { method: 'PUT', body: { name } })); toast('Profile updated') } catch (e) { toast(e.message, 'error') } finally { setBusy('') } }
+  const saveProfile = async () => {
+    setBusy('name')
+    try {
+      const body = { name, username: username.trim().replace(/^@/, '') }
+      if (email.trim()) body.email = email.trim()
+      const u = await api('/auth/profile', { method: 'PUT', body })
+      setUser(u); setUsername(u.username || ''); setEmail(u.email || ''); toast('Profile updated')
+    } catch (e) { toast(e.message, 'error') } finally { setBusy('') }
+  }
   const savePw = async () => {
     setErr('')
     if (pw.new_password.length < 8 || !/[A-Za-z]/.test(pw.new_password) || !/\d/.test(pw.new_password)) return setErr('New password needs 8+ characters with a letter and a number.')
     setBusy('pw')
-    try { await api('/auth/password', { method: 'PUT', body: pw }); toast('Password updated'); setPw({ current_password: '', new_password: '' }) } catch (e) { setErr(e.message) } finally { setBusy('') }
+    try { await api('/auth/password', { method: 'PUT', body: pw }); toast(user.has_password ? 'Password updated' : 'Password added: you can now sign in with it'); setUser({ ...user, has_password: true }); setPw({ current_password: '', new_password: '' }) } catch (e) { setErr(e.message) } finally { setBusy('') }
   }
   const deleteAccount = async () => { try { await api('/auth/account', { method: 'DELETE' }); logout(); nav('/login') } catch (e) { toast(e.message, 'error') } }
   const i = health?.integrations || {}
@@ -39,21 +49,22 @@ export default function SettingsPage() {
     <div className="stagger max-w-3xl">
       <PageHeader eyebrow="Configure" title="Settings" subtitle="Profile, security and integration status." />
       <div className="space-y-4">
-        <Card title="Profile">
+        <Card title="Profile & sign-in details" subtitle="Sign in with your email or username plus your MODGUARD password, on any device.">
           <div className="grid gap-4 sm:grid-cols-2">
             <div><label className="label" htmlFor="nm">Display name</label><input id="nm" className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></div>
-            <div><label className="label">Email</label><input className="input opacity-70" value={user.email || '—'} disabled /></div>
+            <div><label className="label" htmlFor="un">Username</label><input id="un" className="input" value={username} onChange={(e) => setUsername(e.target.value)} maxLength={31} placeholder="e.g. priya.creates" autoCapitalize="none" spellCheck={false} /></div>
+            <div className="sm:col-span-2"><label className="label" htmlFor="em">Email</label><input id="em" type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" /></div>
           </div>
-          <p className="mt-2 text-xs text-mist-500">Signed in via {user.auth_provider}.</p>
-          <button className="btn-secondary mt-4" onClick={saveName} disabled={busy === 'name' || name.trim().length < 2}>{busy === 'name' ? <Spinner /> : <Save size={14} />} Save profile</button>
+          <p className="mt-2 text-xs text-mist-500">Account created with {user.auth_provider === 'password' ? 'email & password' : user.auth_provider}. Usernames use 3–30 letters, numbers, dots or underscores.</p>
+          <button className="btn-secondary mt-4" onClick={saveProfile} disabled={busy === 'name' || name.trim().length < 2}>{busy === 'name' ? <Spinner /> : <Save size={14} />} Save details</button>
         </Card>
-        <Card title="Password" subtitle={user.auth_provider !== 'password' ? 'You signed up with a platform account; you can add a password for email sign-in.' : undefined}>
+        <Card title={user.has_password ? 'Password' : 'Add a password'} subtitle={user.has_password ? undefined : 'You signed up with Instagram or YouTube. Add a username or email above, then a password, to sign in directly without the platform.'}>
           <div className="grid gap-4 sm:grid-cols-2">
-            {user.auth_provider === 'password' && <div><label className="label" htmlFor="cp">Current password</label><input id="cp" type="password" className="input" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} autoComplete="current-password" /></div>}
+            {user.has_password && <div><label className="label" htmlFor="cp">Current password</label><input id="cp" type="password" className="input" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} autoComplete="current-password" /></div>}
             <div><label className="label" htmlFor="np">New password</label><input id="np" type="password" className="input" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} autoComplete="new-password" /></div>
           </div>
           <div className="mt-3"><ErrorNote>{err}</ErrorNote></div>
-          <button className="btn-secondary mt-3" onClick={savePw} disabled={busy === 'pw'}>{busy === 'pw' && <Spinner />} Update password</button>
+          <button className="btn-secondary mt-3" onClick={savePw} disabled={busy === 'pw'}>{busy === 'pw' && <Spinner />} {user.has_password ? 'Update password' : 'Add password'}</button>
         </Card>
         <Card title="Integrations & AI engine" subtitle="Server-side configuration (backend/.env). Keys are never exposed to the browser.">
           <p className="mb-2 text-sm">Active analysis engine: <span className="font-semibold text-gradient">{engine === 'demo' ? 'Built-in rules (add a Gemini key for AI analysis)' : engine === 'gemini' ? 'Gemini AI' : engine === 'n8n' ? 'n8n workflow → Gemini' : '…'}</span></p>

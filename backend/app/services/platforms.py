@@ -168,7 +168,7 @@ class YouTube:
     def authorize_url(self, state: str, code_challenge: str) -> str:
         q = {"client_id": settings.google_client_id, "redirect_uri": settings.google_redirect_uri,
              "response_type": "code", "scope": " ".join(self.SCOPES), "state": state, "access_type": "offline",
-             "prompt": "consent", "include_granted_scopes": "true",
+             "prompt": "select_account consent", "include_granted_scopes": "true",
              "code_challenge": code_challenge, "code_challenge_method": "S256"}
         return f"{self.AUTH_URL}?{urllib.parse.urlencode(q)}"
 

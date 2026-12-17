@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Eye, EyeOff, Lock, Mail, User, ShieldCheck, Radar, BarChart3 } from 'lucide-react'
+import { ArrowRight, AtSign, Eye, EyeOff, Lock, Mail, User, ShieldCheck, Radar, BarChart3 } from 'lucide-react'
 import Logo from '../components/Logo'
 import Background from '../components/Background'
-import { ErrorNote, Spinner } from '../components/ui'
+import { ErrorNote, Spinner, ThemeToggle } from '../components/ui'
 import { InstagramGlyph, YouTubeGlyph } from '../components/PlatformIcons'
 import { api } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 
 const emailOk = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)
+const usernameOk = (u) => /^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])$/.test(u.trim().replace(/^@/, '').toLowerCase())
 
 function Field({ label, icon: Icon, error, right, ...props }) {
   return (
@@ -26,7 +27,7 @@ function Field({ label, icon: Icon, error, right, ...props }) {
 
 export default function Login({ initialTab = 'login' }) {
   const [tab, setTab] = useState(initialTab)
-  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
+  const [form, setForm] = useState({ name: '', email: '', username: '', password: '', confirm: '' })
   const [errors, setErrors] = useState({})
   const [serverError, setServerError] = useState('')
   const [info, setInfo] = useState(null)
@@ -49,7 +50,10 @@ export default function Login({ initialTab = 'login' }) {
   const validate = () => {
     const e = {}
     if (tab === 'register' && form.name.trim().length < 2) e.name = 'Enter your name (at least 2 characters)'
-    if (!emailOk(form.email)) e.email = 'Enter a valid email address'
+    if (tab === 'register') {
+      if (!emailOk(form.email)) e.email = 'Enter a valid email address'
+      if (form.username.trim() && !usernameOk(form.username)) e.username = '3–30 letters, numbers, dots or underscores'
+    } else if (!form.email.trim()) e.email = tab === 'login' ? 'Enter your email or username' : 'Enter your email or username'
     if (tab !== 'forgot') {
       if (!form.password) e.password = 'Password is required'
       else if (tab === 'register' && (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/\d/.test(form.password))) e.password = 'At least 8 characters with a letter and a number'
@@ -65,9 +69,9 @@ export default function Login({ initialTab = 'login' }) {
     if (!validate()) return
     setBusy('form')
     try {
-      if (tab === 'login') acceptSession(await api('/auth/login', { method: 'POST', body: { email: form.email, password: form.password } }))
-      else if (tab === 'register') acceptSession(await api('/auth/register', { method: 'POST', body: { name: form.name, email: form.email, password: form.password } }))
-      else setInfo(await api('/auth/forgot-password', { method: 'POST', body: { email: form.email } }))
+      if (tab === 'login') acceptSession(await api('/auth/login', { method: 'POST', body: { identifier: form.email.trim(), password: form.password } }))
+      else if (tab === 'register') acceptSession(await api('/auth/register', { method: 'POST', body: { name: form.name, email: form.email, username: form.username.trim() || null, password: form.password } }))
+      else setInfo(await api('/auth/forgot-password', { method: 'POST', body: { email: form.email.trim() } }))
     } catch (e) { setServerError(e.message) } finally { setBusy('') }
   }
 
@@ -80,8 +84,9 @@ export default function Login({ initialTab = 'login' }) {
   }
 
   return (
-    <div className="relative flex min-h-screen">
+    <div className="relative flex min-h-screen pt-14 lg:pt-0">
       <Background />
+      <div className="fixed right-4 top-4 z-30"><ThemeToggle /></div>
       {/* Brand panel */}
       <div className="relative hidden w-[48%] flex-col justify-between overflow-hidden border-r border-white/[0.06] bg-black/30 p-12 backdrop-blur-xl lg:flex">
         <div className="relative"><Logo size={36} /></div>
@@ -111,7 +116,7 @@ export default function Login({ initialTab = 'login' }) {
           <div className="mb-8 lg:hidden"><Logo size={32} /></div>
           <h2 className="text-2xl font-semibold tracking-tight text-mist-100">{tab === 'login' ? 'Welcome back' : tab === 'register' ? 'Create your account' : 'Reset your password'}</h2>
           <p className="mt-1.5 text-sm text-mist-400">
-            {tab === 'login' ? 'Sign in to your creator workspace.' : tab === 'register' ? 'Start protecting your community in minutes.' : 'Enter your account email and we will send a reset link.'}
+            {tab === 'login' ? 'Sign in to your creator workspace.' : tab === 'register' ? 'Start protecting your community in minutes.' : 'Enter your account email or username and we will send a reset link.'}
           </p>
 
           {tab !== 'forgot' && (
@@ -120,7 +125,7 @@ export default function Login({ initialTab = 'login' }) {
                 <button type="button" onClick={() => oauth('instagram')} disabled={!!busy} className="btn-secondary py-2.5 hover:text-accent-pink" title={oauthCfg.instagram ? 'Sign in with Instagram (Business/Creator accounts)' : 'Instagram OAuth not configured on the server yet'}>
                   {busy === 'instagram' ? <Spinner /> : <InstagramGlyph />} Instagram
                 </button>
-                <button type="button" onClick={() => oauth('youtube')} disabled={!!busy} className="btn-secondary py-2.5 hover:text-[#fda4af]" title={oauthCfg.youtube ? 'Sign in with Google / YouTube' : 'Google OAuth not configured on the server yet'}>
+                <button type="button" onClick={() => oauth('youtube')} disabled={!!busy} className="btn-secondary py-2.5 hover:text-bad" title={oauthCfg.youtube ? 'Sign in with Google / YouTube' : 'Google OAuth not configured on the server yet'}>
                   {busy === 'youtube' ? <Spinner /> : <YouTubeGlyph />} YouTube
                 </button>
               </div>
@@ -129,14 +134,19 @@ export default function Login({ initialTab = 'login' }) {
                   {[!oauthCfg.instagram && 'Instagram', !oauthCfg.youtube && 'YouTube'].filter(Boolean).join(' and ')} sign-in needs developer credentials on the server (see README).
                 </p>
               )}
-              <div className="my-6 flex items-center gap-3 text-xs text-mist-500"><span className="h-px flex-1 bg-white/10" />or continue with email<span className="h-px flex-1 bg-white/10" /></div>
+              <div className="my-6 flex items-center gap-3 text-xs text-mist-500"><span className="h-px flex-1 bg-white/10" />or use your MODGUARD password<span className="h-px flex-1 bg-white/10" /></div>
             </>
           )}
           {tab === 'forgot' && <div className="h-6" />}
 
           <form onSubmit={submit} noValidate className="space-y-4">
             {tab === 'register' && <Field id="name" label="Full name" icon={User} value={form.name} onChange={set('name')} error={errors.name} autoComplete="name" placeholder="Priya Raman" />}
-            <Field id="email" label="Email" type="email" icon={Mail} value={form.email} onChange={set('email')} error={errors.email} autoComplete="email" placeholder="you@example.com" />
+            {tab === 'register'
+              ? <>
+                  <Field id="email" label="Email" type="email" icon={Mail} value={form.email} onChange={set('email')} error={errors.email} autoComplete="email" placeholder="you@example.com" />
+                  <Field id="username" label="Username (optional)" icon={AtSign} value={form.username} onChange={set('username')} error={errors.username} autoComplete="username" placeholder="priya.creates" />
+                </>
+              : <Field id="email" label="Email or username" type="text" icon={User} value={form.email} onChange={set('email')} error={errors.email} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="you@example.com or username" />}
             {tab !== 'forgot' && (
               <Field id="password" label="Password" type={showPw ? 'text' : 'password'} icon={Lock} value={form.password} onChange={set('password')} error={errors.password}
                 autoComplete={tab === 'login' ? 'current-password' : 'new-password'} placeholder={tab === 'register' ? 'At least 8 characters' : '••••••••'}

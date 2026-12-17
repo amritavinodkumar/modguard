@@ -73,6 +73,16 @@ SARCASM_PATTERNS = [
     r"\byeah,? right\b", r"\boh (great|wow|sure|wonderful)\b", r"\bwow,? just wow\b", r"/s\b",
     r"\bsure,? (because|cause)\b", r"\bthanks for nothing\b", r"\bslow clap\b", r"\bwhat a genius\b",
     r"\bcan'?t wait\b.*\b(not)\b", r"\bnobody asked\b", r"\bsuch (talent|a genius)\b.*(🙄|\.\.\.)", r"🙄",
+    # praise word that lands on a complaint: "Wow, another 20 minute intro. Great."
+    r"\banother\b.{0,60}\b(great|perfect|awesome|wonderful|amazing|love it|lovely|fantastic)\b[.!]*\s*$",
+    r"\b(oh|wow),? (great|perfect|amazing|lovely|fantastic),? (another|more|again)\b",
+    r"\bthanks? (you )?for wasting\b|\b(10|ten)/10 would waste\b",
+    r"\blove (how|that|when) (the|you|your|it|this)\b.{0,60}\b(never|always|again|out of sync|broken|wrong|not|no|doesn'?t|can'?t|won'?t|isn'?t|forgot|missing|ignore)",
+    r"\bcan'?t wait for (the|your) next (disappointment|failure|flop|mess|disaster|letdown)\b",
+    r"\bwhat a (masterpiece|genius|legend|visionary)\b.*(🙄|😒|\.\.\.|lol)",
+    r"\b(sure|right),? (because|cause|cuz)\b",
+    # praise word that opens a complaint: "Great, another video about nothing." / "Oh perfect, the mic is broken again."
+    r"^\W*(oh |wow,? )?(great|perfect|wonderful|fantastic|awesome|lovely|brilliant),? (another|more|the .{1,40}\b(again|broken|still))\b",
 ]
 JOKE_MARKERS = [r"\b(lol|lmao|rofl|haha+|hehe+|😂|🤣|xd)\b", r"😂|🤣|😆|😜"]
 ASPECT = re.compile(r"\b(audio|sound|mic|editing|edit|cuts|lighting|video quality|pacing|thumbnail|camera|music|intro|explanation|colou?r|exposure|length|title|script)\b")
@@ -84,6 +94,7 @@ CRITICISM_PATTERNS = [
     r"\b(i )?(don'?t|do not) agree\b|\bi disagree\b",
     r"\b(suggest|suggestion|feedback|would be (nice|better)|next time|please (add|fix|improve))\b",
     r"\b(too (long|short|loud|quiet|fast|slow))\b",
+    r"\b(a bit|a little|kind of|kinda|slightly|quite|very) (dark|bright|loud|quiet|blurry|long|slow|fast|grainy|shaky|noisy)\b",
     r"\b(innum|konjam) (better|nalla)\b",
 ]
 # Insults that only make sense about a person (vs. words like "trash"/"boring" that often describe content)
@@ -108,6 +119,47 @@ BELITTLING_PATTERNS = [
     r"\b(unakku|unaku) (idhu|idhuve|ithu|ithuve)\b",
     r"\b(ivalo|ivlo) (thaan|than) (unakku|unaku|un)\b",
 ]
+# Indirect hurtful remarks in plain English (no insult words). The first group edges towards telling someone
+# they are unwanted / should disappear, so it is rated high severity and always goes to a human.
+INDIRECT_HARM_HIGH = [
+    (r"\b(no ?one|nobody) would (even )?(notice|miss you|care)\b", "says nobody would miss / notice them"),
+    (r"\b(world|everyone|internet|we) would (honestly |really |genuinely |literally |just )?be better (off )?without (you|people like you|your)\b", "says the world is better without them"),
+    (r"\bdo (everyone|us all|the world|us) a favou?r\b", "'do everyone a favour'"),
+    (r"\b(delete|deactivate) (your|ur) (account|channel|page|insta)\b", "tells them to delete their account"),
+    (r"\b(just )?(disappear|vanish) (already|forever)\b", "tells them to disappear"),
+]
+INDIRECT_HARM = [
+    (r"\bwhy (you have|you've got|you got|u have) no (friends|one|followers)\b", "says they have no friends"),
+    (r"\bimagine (being|looking|acting) (this|so) (desperate|bad|dumb|delusional|annoying|cringe|pathetic|insecure|lonely|thirsty|jealous|obsessed|fake|irrelevant)\b", "'imagine being this…' mockery"),
+    (r"\byour (parents|mom|mum|dad|family|mother|father) must be (so |really )?(disappointed|ashamed|embarrassed)\b", "invokes family's shame"),
+    (r"\b(you|u) should be (so |really )?ashamed\b", "shaming"),
+    (r"\bnot everyone is (meant|cut out|supposed) (to|for)\b", "says they are not cut out for it"),
+    (r"\bwho let (you|this (guy|girl|kid|person)) (near|on|post|make|have|into|out|sing|talk)\b", "'who let you…' put-down"),
+    (r"\bwhy do (you|u) (even )?bother\b", "'why do you even bother'"),
+    (r"\b(you|u) (peaked|are washed up|fell off)\b", "says they are past it"),
+    (r"\bstay in (your|ur) lane\b", "'stay in your lane'"),
+    (r"\b(you|u) should (just |honestly |seriously )?(quit|give up|stop (posting|uploading|making videos|singing|trying))\b", "tells them to quit"),
+    (r"\b(you|u)('?ll| will) never be (famous|successful|anything|anyone|good|relevant|popular)\b|\bkeep dreaming\b", "says they will never succeed"),
+    (r"\bcute (that|how) (you|u) think\b", "condescending 'cute that you think'"),
+    (r"\b(you|u)'?d (look|sound) better (with|if|without)\b", "veiled appearance insult"),
+    (r"\bwho (even|still|actually) (watches|listens to|follows|likes|cares about) (this|you|him|her)\b", "'who even watches this'"),
+    (r"\bstop embarrassing (yourself|urself)\b|\b(you|u) (are|r) (so |such an? )?embarrass(ing|ment)\b", "calls them embarrassing"),
+    (r"\bwithout (any|an ounce of|zero) (talent|skill|effort|brain)\b|\bzero talent\b|\bno talent\b", "says they have no talent"),
+    (r"\bfilter (is )?working overtime\b|\bi'?m not saying (you'?re|ur|you are) (ugly|fat|dumb|stupid|annoying)\b", "veiled appearance / intelligence insult"),
+    (r"\bbless (your|ur) heart\b|\b(sweetie|sweetheart|hun|honey)\b[.!?,]*$", "condescending address"),
+]
+# Compliments with a sting: praise that is qualified by gender, age, looks or low expectations
+BACKHANDED_PERSON = [
+    r"\b(good|not bad|pretty good|decent|talented|smart|funny|strong) for a (girl|woman|guy|boy|kid|beginner|\w+ (girl|guy|person))\b",
+    r"\b(good|not bad|decent|talented) for (someone|somebody|a person) (your|of your|at your) (age|size|weight|level)\b",
+    r"\b(you|u)'?d be (so |really )?(pretty|cute|hot|handsome|attractive|beautiful) if\b",
+    r"\b(so )?brave (of you )?to (post|show|wear|sing|upload|share) (this|that|it)? ?(with|in) (that|those|your)\b",
+]
+BACKHANDED_SOFT = [
+    r"\bat least (you|u) tried\b", r"\bsurprisingly not (terrible|bad|awful|horrible|cringe)\b", r"\bfor once\b",
+    r"\bmust be nice to\b",
+]
+
 SECOND_PERSON = re.compile(r"\b(you|your|you're|youre|ur|u|yourself|thou|nee|nii|unaku|unakku|un|ni|neenga|நீ|உன்|உனக்கு)\b")
 CREATOR_REF = re.compile(r"\b(this (guy|girl|woman|man|creator|youtuber|influencer)|she|he|her|him)\b")
 
@@ -116,6 +168,9 @@ TAMIL_SCRIPT = re.compile(r"[஀-௿]")
 TANGLISH_HINTS = {"da", "di", "pa", "nee", "unaku", "semma", "romba", "illa", "enna", "panna", "pannu", "machan",
                   "macha", "nalla", "loosu", "mokka", "vera", "level", "thalaiva", "summa", "konjam", "innum",
                   "podu", "poda", "podi", "seri", "aama", "ille", "ennada", "naaye", "unakku", "neenga"}
+
+
+JOKE_FRAMING = re.compile(r"\b(jk|j/k|just kidding|just joking|no offen[cs]e|its? a joke|lol|lmao|haha+)\b|😂|🤣")
 
 
 def negated_pos_hint(t: str) -> bool:
@@ -172,10 +227,16 @@ def analyze_one(text: str, blocked_terms: list[str] | None = None) -> dict:
     joke = any(re.search(p, t) for p in JOKE_MARKERS)
     criticism = [p for p in CRITICISM_PATTERNS if re.search(p, t)]
     belittling = [p for p in BELITTLING_PATTERNS if re.search(p, t)]
+    harm_high = [label for p, label in INDIRECT_HARM_HIGH if re.search(p, t)]
+    harm = [label for p, label in INDIRECT_HARM if re.search(p, t)]
+    backhanded = [p for p in BACKHANDED_PERSON if re.search(p, t)]
+    sarcasm += [p for p in BACKHANDED_SOFT if re.search(p, t)]
+    if re.search(r"\b(don'?t|do not|never|please don'?t|pls don'?t)\s+(ever\s+)?(delete|quit|stop|disappear)", t):
+        harm_high = [h for h in harm_high if "delete" not in h and "disappear" not in h]  # supportive: "don't delete your account!"
     if not criticism and ASPECT.search(t) and (neg or negated_pos_hint(t)):
         criticism = ["aspect + negative"]
     targeted = bool(SECOND_PERSON.search(t) or CREATOR_REF.search(t))
-    negated_pos = bool(re.search(r"\b(not|isn'?t|wasn'?t|don'?t|never|no)\s+(\w+\s+)?(good|great|nice|helpful|like|love|useful)\b", t))
+    negated_pos = bool(re.search(r"\b(not|isn'?t|wasn'?t|don'?t|didn'?t|doesn'?t|never|no)\s+(\w+\s+)?(good|great|nice|helpful|like|liked|love|loved|useful|enjoy|enjoyed|worth)\b", t))
     emoji_spam = len(re.findall(r"[\U0001F300-\U0001FAFF]", raw)) >= 8
     shouting = sum(c.isupper() for c in raw) > 12 and sum(c.isupper() for c in raw) / max(1, sum(c.isalpha() for c in raw)) > 0.7
 
@@ -214,6 +275,23 @@ def analyze_one(text: str, blocked_terms: list[str] | None = None) -> dict:
         explanation = (f"Personal attack: insulting terms ({', '.join(insults)}) directed at a person rather than the content."
                        + ("" if targeted else " The target is implied (no 'you'), so confidence is lower."))
         signals += ["insult term", "targets a person" if targeted else "person-directed insult"]
+    elif harm_high:
+        category, severity, confidence, action = "harassment", "high", 0.74, "review"
+        explanation = ("Indirectly hurtful: " + "; ".join(harm_high) + ". No swear words, but it tells the person they are "
+                       "unwanted. Remarks like this can be serious, so a human should review it.")
+        signals += ["indirect harm (high)"] + harm_high
+        sentiment = "negative"
+    elif harm:
+        category, severity, confidence, action = "harassment", "medium", 0.66, "review"
+        explanation = "Indirect put-down aimed at the person (" + "; ".join(harm) + "), written in plain language without insult words."
+        signals += ["indirect put-down"] + harm
+        sentiment = "negative"
+    elif backhanded:
+        category, severity, confidence, action = "harassment", "low", 0.6, "review"
+        explanation = ("Backhanded compliment: the praise is qualified by the person's gender, age or looks, "
+                       "which makes it a put-down. Needs human judgement.")
+        signals.append("backhanded compliment")
+        sentiment = "negative"
     elif belittling:
         category, severity, confidence, action = "harassment", "low", 0.58, "review"
         explanation = ("Belittling or mocking remark aimed at the creator, without explicit insult words. "
@@ -243,6 +321,7 @@ def analyze_one(text: str, blocked_terms: list[str] | None = None) -> dict:
         explanation = f"Harsh wording ({', '.join(insults)}) about the content, not a person. Negative, but not harassment."
         signals.append("harsh wording, untargeted")
     elif sarcasm:
+        sentiment = "negative" if sentiment != "negative" else sentiment
         category, severity, confidence, action = "sarcasm", "low", 0.55, "approve"
         explanation = "Likely sarcastic tone; no direct abuse detected." + (" It also references a specific aspect of the content, so it may contain real feedback." if criticism else "")
         signals.append("sarcasm marker")
@@ -266,6 +345,9 @@ def analyze_one(text: str, blocked_terms: list[str] | None = None) -> dict:
         explanation = ("No harmful signals found by the rule-based demo analyzer. It cannot understand context, "
                        "so subtle digs may be missed. Configure Gemini for context-aware analysis.")
 
+    if category == "harassment" and JOKE_FRAMING.search(t):
+        signals.append("framed as a joke")
+        explanation += " It is framed as a joke ('lol', 'jk', emoji), but it still targets the person."
     if spam and category not in {"spam", "safe", "negative_opinion"}:
         signals.append("also has spam signals")
     if blocked_hits:

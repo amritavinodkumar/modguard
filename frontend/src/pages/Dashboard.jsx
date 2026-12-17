@@ -53,9 +53,9 @@ export default function Dashboard() {
 
           <div className="grid gap-4 lg:grid-cols-3">
             <Card title="Community health" subtitle="0–100 from sentiment, harm and spam rates" icon={Activity}>
-              <div className="flex flex-col items-center gap-5 sm:flex-row lg:flex-col xl:flex-row">
+              <div className="flex flex-col items-center gap-5 sm:flex-row lg:flex-col 2xl:flex-row">
                 <HealthRing score={d.health_score} />
-                <div className="w-full flex-1 space-y-2">
+                <div className="w-full min-w-0 flex-1 space-y-2">
                   {d.platforms.map((p) => (
                     <div key={p.platform} className="panel flex items-center justify-between gap-2 px-3 py-2.5 transition hover:border-white/15">
                       <PlatformBadge platform={p.platform} />

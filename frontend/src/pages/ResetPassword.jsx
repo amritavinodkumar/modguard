@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Background from '../components/Background'
 import { Link, useSearchParams } from 'react-router-dom'
 import Logo from '../components/Logo'
-import { ErrorNote, Spinner } from '../components/ui'
+import { ErrorNote, Spinner, ThemeToggle } from '../components/ui'
 import { api } from '../lib/api'
 
 export default function ResetPassword() {
@@ -19,6 +19,7 @@ export default function ResetPassword() {
   return (
     <div className="relative flex min-h-screen items-center justify-center px-5">
       <Background />
+      <div className="fixed right-4 top-4 z-30"><ThemeToggle /></div>
       <div className="card fade-in w-full max-w-sm p-8 shadow-glow">
         <Logo />
         <h1 className="mt-6 text-xl font-semibold">Choose a new password</h1>

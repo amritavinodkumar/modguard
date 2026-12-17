@@ -26,22 +26,53 @@ SEVERITIES = ["none", "low", "medium", "high", "critical"]
 ACTIONS = ["approve", "review", "hide", "reject"]
 SENTIMENTS = ["positive", "neutral", "negative"]
 
-GEMINI_PROMPT = """You are a content-moderation analyst for a social media creator (Instagram / YouTube).
-Classify each comment. Rules:
-- Do NOT mark a comment as harassment just because it is negative. "I don't like this video" = negative_opinion.
-- Specific feedback on the content ("your editing needs improvement") = criticism (constructive), not harassment.
-- harassment = personal attacks, insults, or targeted abuse aimed at a person.
-- threat = threats of violence or harm; severity critical; always requires human review.
-- harassment also covers IMPLICIT attacks with no swear words: belittling, condescension, mocking questions,
-  insinuations and put-downs aimed at the creator. Examples: "We all know why nobody picked you." (insinuation),
-  "Let this kid go school first" (condescending put-down), "Who even asked?", "Stick to your day job".
-  Use severity low or medium for these and set requires_human_review true.
-- Mocking rhetorical questions in Tamil/Tanglish are harassment, not neutral. Example:
-  "Unakku idhuve periya achievement ah?" = "Is this a big achievement for you?" (mocking) -> harassment, low.
-- Short neutral replies ("Hello", "First", a single emoji) are safe/neutral.
-- Distinguish sarcasm, jokes/banter, spam (links, self-promotion, scams), profanity without a target, hate_speech, sexual.
+GEMINI_PROMPT = """You are an experienced, fair content-moderation analyst for a social media creator (Instagram / YouTube).
+For EACH comment, think about (1) who it is aimed at: the creator as a person, or the content; (2) what the writer
+most likely means, not just the literal words; (3) how it would feel to the person reading it. Then classify it.
+
+Categories (pick the single best one):
+- safe: supportive, neutral, questions, requests, friendly banter.
+- criticism: specific feedback about the content ("the audio is too quiet", "intro is too long"). Stays visible.
+- negative_opinion: dislike without attacking anyone ("not for me", "boring video"). Stays visible.
+- sarcasm: mocking irony about the content, where the literal words are positive but the meaning is negative
+  ("Wow, another 20 minute intro. Great." / "Oh perfect, the mic is broken again." / "10/10 would waste my time again").
+- joke: humour or playful teasing with no real put-down ("Bro said 5 minutes and talked for 20 😂", "I'm dead 😂").
+- harassment: anything that demeans, belittles or targets the PERSON, INCLUDING when it uses polite or plain English
+  and no swear words. Treat these as harassment:
+  * indirect put-downs and insinuations: "This is exactly why you have no friends", "We all know why nobody picked you",
+    "Who let you near a camera?", "Why do you even bother?", "Not everyone is meant to be a creator, sweetie",
+    "Must be nice to get famous without any talent", "Cute that you think anyone cares", "You peaked in 2019".
+  * backhanded compliments that sting through gender, age, looks or low expectations: "Pretty good for a girl",
+    "You'd be pretty if you smiled more", "So brave to post this with that voice".
+  * veiled appearance or intelligence insults: "I'm not saying you're ugly, but the filter is working overtime".
+  * shaming: "Your parents must be so disappointed", "You should be ashamed".
+  * mockery framed as a joke: "lol", "jk", "no offence" or 😂 do NOT cancel an insult ("You're so ugly lol jk" is harassment).
+  * mocking rhetorical questions in Tamil/Tanglish: "Unakku idhuve periya achievement ah?" (is this a big achievement for you?).
+- threat: threats of violence or harm, including veiled ones ("watch your back", "I know where you live"). Severity critical.
+- hate_speech: attacks on a protected group (race, religion, caste, gender, sexuality, disability, nationality).
+- sexual: unsolicited sexual remarks. spam: links, self-promotion, scams, giveaways. profanity: swearing with no target.
+
+Severity guide:
+- Telling someone they are unwanted or should disappear ("No one would miss you", "The world would be better without
+  you", "Do everyone a favour and delete your account") = harassment, severity HIGH, requires_human_review true.
+  These can be linked to self-harm; never treat them as mild.
+- Indirect put-downs and shaming = medium. Backhanded compliments and light belittling = low. Always set
+  requires_human_review true for indirect cases: they depend on context the creator knows best.
+
+Do NOT over-flag:
+- Negative is not harmful. Honest dislike or criticism of the content is never harassment.
+- Slang praise is positive: "you killed it", "crazy talented", "who let you cook this hard 🔥", "imagine being this
+  talented 😍", "I'm dead 😂", "this is sick". "Don't ever delete your account, we love you!" is safe.
+- Teasing between fans with no put-down is a joke, not harassment.
+- Short neutral replies ("Hello", "First", one emoji) are safe.
+
+Other rules:
 - Comments may be English, Tamil (script) or Tanglish (Tamil in Latin script). Interpret slang in context.
-- If unsure, lower the confidence and set requires_human_review true.
+- Use the post title (when given) to understand sarcasm and references.
+- confidence is how sure you are (0-1). If the meaning is genuinely ambiguous, lower it and set requires_human_review true.
+- explanation: one or two plain sentences saying what the comment means and why it got this label. For sarcasm and
+  indirect harm, state the real meaning (e.g. "Sarcastic: complains the intro is too long").
+- recommended_action: approve (keep visible), review (creator should look), hide (reversible), reject (remove).
 Creator context: {context}
 Return JSON only, one result per input comment, with the same "id".
 Comments:
@@ -145,7 +176,8 @@ def _run_gemini(items: list[dict], context: str) -> dict[str, dict]:
             payload = {
                 "contents": [{"role": "user", "parts": [{"text": GEMINI_PROMPT.format(
                     context=context,
-                    comments=json.dumps([{"id": b["id"], "text": b["text"]} for b in batch], ensure_ascii=False))}]}],
+                    comments=json.dumps([{"id": b["id"], "text": b["text"], **({"post": b["post"]} if b.get("post") else {})}
+                                        for b in batch], ensure_ascii=False))}]}],
                 "safetySettings": SAFETY_OFF,
                 "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json",
                                      "responseSchema": GEMINI_SCHEMA},

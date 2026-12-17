@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import Logo from './Logo'
 import Background from './Background'
-import { LiveDot } from './ui'
+import { LiveDot, ThemeToggle } from './ui'
 import { useAuth } from '../context/AuthContext'
 import { SyncProvider, useSync } from '../context/SyncContext'
 import { timeAgo } from '../lib/format'
@@ -130,6 +130,7 @@ function Shell() {
           <div className="lg:hidden"><Logo withText={false} /></div>
           <div className="flex-1" />
           <LiveStatus />
+          <ThemeToggle />
         </header>
         <main key={loc.pathname} className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-8"><Outlet /></main>
       </div>

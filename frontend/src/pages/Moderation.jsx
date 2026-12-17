@@ -110,7 +110,7 @@ export default function Moderation() {
 
         <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.06] bg-black/20 px-4 py-2.5 text-sm">
           <label className="flex cursor-pointer items-center gap-2 text-mist-300">
-            <input type="checkbox" className="h-4 w-4 cursor-pointer accent-[#c4b5fd]" checked={allSel} onChange={() => setSel(allSel ? new Set() : new Set(items.map((c) => c.id)))} aria-label="Select all" />
+            <input type="checkbox" className="h-4 w-4 cursor-pointer accent-accent-lavender" checked={allSel} onChange={() => setSel(allSel ? new Set() : new Set(items.map((c) => c.id)))} aria-label="Select all" />
             {sel.size ? `${sel.size} selected` : `${data?.total ?? 0} comments`}
           </label>
           {sel.size > 0 && (

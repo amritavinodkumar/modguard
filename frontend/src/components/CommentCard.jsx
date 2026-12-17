@@ -22,7 +22,7 @@ export default function CommentCard({ c, selected, onSelect, onAction, compact }
     <div className={`group relative border-b border-white/[0.05] px-5 py-4 transition-colors duration-200 last:border-0 ${selected ? 'bg-accent-lavender/[0.07]' : 'hover:bg-white/[0.025]'}`}>
       <span className={`absolute inset-y-3 left-0 w-0.5 rounded-r-full bg-gradient-to-b from-accent-cyan via-accent-lavender to-accent-pink transition-opacity duration-300 ${selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-60'}`} />
       <div className="flex gap-3">
-        {onSelect && <input type="checkbox" checked={!!selected} onChange={() => onSelect(c.id)} className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded accent-[#c4b5fd]" aria-label="Select comment" />}
+        {onSelect && <input type="checkbox" checked={!!selected} onChange={() => onSelect(c.id)} className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded accent-accent-lavender" aria-label="Select comment" />}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             <span className="font-medium text-mist-100">{handle(c.author_name)}</span>
@@ -36,7 +36,7 @@ export default function CommentCard({ c, selected, onSelect, onAction, compact }
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                 <CategoryBadge value={c.category} /><SeverityBadge value={c.severity} /><SentimentBadge value={c.sentiment} />
                 <ConfidenceBar value={c.confidence} />
-                {c.requires_human_review && <span className="chip bg-accent-lavender/10 text-[#ddd6fe] ring-accent-lavender/30">Needs human review</span>}
+                {c.requires_human_review && <span className="chip bg-accent-lavender/10 text-tint-lav ring-accent-lavender/30">Needs human review</span>}
                 <span className="text-xs text-mist-400">AI suggests: <span className={`font-semibold ${REC_STYLE[c.recommended_action]}`}>{ACTION_LABEL[c.recommended_action]}</span></span>
                 <button onClick={() => setOpen(!open)} className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs text-mist-400 transition hover:bg-white/[0.06] hover:text-mist-100" aria-expanded={open}>
                   <Info size={13} /> Why? <ChevronDown size={13} className={`transition-transform ${open ? 'rotate-180' : ''}`} />

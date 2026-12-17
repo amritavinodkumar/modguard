@@ -34,7 +34,7 @@ export default function Preferences() {
   return (
     <div className="stagger max-w-4xl">
       <PageHeader eyebrow="Configure" title="Creator Preferences" subtitle="Tune how MODGUARD evaluates comments for your community. Applied to every analysis."
-        actions={<><label className="flex cursor-pointer items-center gap-2 text-xs text-mist-400"><input type="checkbox" className="accent-[#c4b5fd]" checked={reanalyse} onChange={(e) => setReanalyse(e.target.checked)} />Re-evaluate existing comments</label><button className="btn-primary" onClick={save} disabled={busy || !dirty}>{busy ? <Spinner /> : <Save size={15} />} Save changes</button></>} />
+        actions={<><label className="flex cursor-pointer items-center gap-2 text-xs text-mist-400"><input type="checkbox" className="accent-accent-lavender" checked={reanalyse} onChange={(e) => setReanalyse(e.target.checked)} />Re-evaluate existing comments</label><button className="btn-primary" onClick={save} disabled={busy || !dirty}>{busy ? <Spinner /> : <Save size={15} />} Save changes</button></>} />
       <ErrorNote>{err}</ErrorNote>
       <div className="space-y-4">
         <Card title="Moderation strictness" subtitle="How aggressively borderline content is flagged">
@@ -50,7 +50,7 @@ export default function Preferences() {
           <div className="grid gap-2 sm:grid-cols-3">
             {FILTERABLE.map((c) => (
               <label key={c} className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-white/10 px-3 py-2.5 text-sm transition hover:border-accent-lavender/30 hover:bg-white/[0.04]">
-                <input type="checkbox" className="h-4 w-4 accent-[#c4b5fd]" checked={p.filtered_categories.includes(c)} disabled={c === 'threat'}
+                <input type="checkbox" className="h-4 w-4 accent-accent-lavender" checked={p.filtered_categories.includes(c)} disabled={c === 'threat'}
                   onChange={(e) => upd({ filtered_categories: e.target.checked ? [...p.filtered_categories, c] : p.filtered_categories.filter((x) => x !== c) })} />
                 {CATEGORY_LABEL[c]}{c === 'threat' && <span className="text-[10px] text-mist-500">(always)</span>}
               </label>
@@ -92,7 +92,7 @@ export default function Preferences() {
           <div className="space-y-2">
             {[['flagged', 'Every flagged comment', 'Anything the AI recommends hiding, rejecting or reviewing.'], ['high_only', 'High-severity only', 'Only high/critical items and explicit “review” recommendations.'], ['minimal', 'Minimal', 'Only threats and low-confidence classifications.']].map(([k, l, d]) => (
               <label key={k} className="flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 px-3 py-2.5 transition hover:border-accent-lavender/30 hover:bg-white/[0.04]">
-                <input type="radio" name="mr" className="mt-1 accent-[#c4b5fd]" checked={p.manual_review === k} onChange={() => upd({ manual_review: k })} />
+                <input type="radio" name="mr" className="mt-1 accent-accent-lavender" checked={p.manual_review === k} onChange={() => upd({ manual_review: k })} />
                 <span><span className="block text-sm font-medium">{l}</span><span className="text-xs text-mist-400">{d}</span></span>
               </label>
             ))}

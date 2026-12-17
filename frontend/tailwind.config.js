@@ -4,19 +4,20 @@ export default {
   theme: {
     extend: {
       fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+      // Every colour is a CSS variable (see index.css) so the whole site can switch between dark and light.
       colors: {
-        // near-black neutrals (no blue cast)
-        ink: { 950: '#040406', 900: '#07070a', 850: '#0b0b0f', 800: '#101015', 700: '#17171e', 600: '#22222b', 500: '#30303b' },
-        mist: { 100: '#f2f2f6', 200: '#d6d6de', 300: '#a9a9b6', 400: '#838391', 500: '#62626f' },
-        // brand accents: used at 40-60% opacity on the dark surface
-        accent: { cyan: '#67e8f9', lavender: '#c4b5fd', pink: '#f9a8d4' },
-        // status text (always paired with a label)
-        good: '#5eead4', warn: '#fcd34d', bad: '#fda4af',
+        white: 'rgb(var(--white) / <alpha-value>)', black: 'rgb(var(--black) / <alpha-value>)',  // overlays: in light mode "white" tints darken and "black" wells lighten
+        ink: { 950: 'rgb(var(--ink-950) / <alpha-value>)', 900: 'rgb(var(--ink-900) / <alpha-value>)', 850: 'rgb(var(--ink-850) / <alpha-value>)', 800: 'rgb(var(--ink-800) / <alpha-value>)', 700: 'rgb(var(--ink-700) / <alpha-value>)', 600: 'rgb(var(--ink-600) / <alpha-value>)', 500: 'rgb(var(--ink-500) / <alpha-value>)' },
+        mist: { 100: 'rgb(var(--mist-100) / <alpha-value>)', 200: 'rgb(var(--mist-200) / <alpha-value>)', 300: 'rgb(var(--mist-300) / <alpha-value>)', 400: 'rgb(var(--mist-400) / <alpha-value>)', 500: 'rgb(var(--mist-500) / <alpha-value>)' },
+        accent: { cyan: 'rgb(var(--cyan) / <alpha-value>)', lavender: 'rgb(var(--lavender) / <alpha-value>)', pink: 'rgb(var(--pink) / <alpha-value>)' },
+        tint: { cyan: 'rgb(var(--tint-cyan) / <alpha-value>)', lav: 'rgb(var(--tint-lav) / <alpha-value>)', pink: 'rgb(var(--tint-pink) / <alpha-value>)', rose: 'rgb(var(--tint-rose) / <alpha-value>)' },
+        good: 'rgb(var(--good) / <alpha-value>)', warn: 'rgb(var(--warn) / <alpha-value>)', bad: 'rgb(var(--bad) / <alpha-value>)',
+        orange: 'rgb(var(--orange) / <alpha-value>)', rose: 'rgb(var(--rose) / <alpha-value>)', danger: 'rgb(var(--danger) / <alpha-value>)',
       },
       boxShadow: {
-        card: 'inset 0 1px 0 0 rgba(255,255,255,0.06), 0 1px 2px rgba(0,0,0,0.6), 0 18px 40px -20px rgba(0,0,0,0.9)',
+        card: 'var(--shadow-card)',
         glow: '0 0 0 1px rgba(196,181,253,0.25), 0 10px 40px -12px rgba(196,181,253,0.35), 0 4px 18px -8px rgba(103,232,249,0.25)',
-        soft: 'inset 0 1px 0 0 rgba(255,255,255,0.06), 0 1px 2px rgba(0,0,0,0.5)',
+        soft: 'var(--shadow-soft)',
       },
       keyframes: {
         float: { '0%,100%': { transform: 'translate3d(0,0,0) scale(1)' }, '50%': { transform: 'translate3d(4%,-3%,0) scale(1.08)' } },

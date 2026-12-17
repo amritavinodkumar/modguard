@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     n8n_webhook_secret: str = ""
     n8n_timeout_seconds: int = 60
 
+    # Server-side auto-sync: fetch + analyse new comments for every connected account every N minutes,
+    # even when nobody has MODGUARD open. 0 turns it off. YouTube quota: ~8 units per channel per run.
+    auto_sync_minutes: int = 10
+
     # Instagram API with Unified Login (Meta / Facebook Login for Business)
     meta_app_id: str = ""            # the Meta app ID (NOT the "Instagram app ID")
     meta_app_secret: str = ""        # the Meta app secret (App settings > Basic)

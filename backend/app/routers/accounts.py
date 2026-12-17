@@ -1,4 +1,7 @@
 """Connected Instagram / YouTube accounts and live comment retrieval."""
+import logging
+import threading
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -13,6 +16,7 @@ from ..services.ingest import existing_hashes, get_or_create_post, parse_ts, sto
 from ..services.platforms import PlatformError, instagram, parse_youtube_id, youtube
 
 router = APIRouter(prefix="/api/accounts", tags=["accounts"])
+log = logging.getLogger("modguard.sync")
 settings = get_settings()
 
 
@@ -171,39 +175,64 @@ SYNC_MAX_POSTS = 6        # cap per account per sync (YouTube: ~1 quota unit per
 SYNC_COMMENTS_PER_POST = 100
 
 
+_sync_guard = threading.Lock()
+_syncing: set[int] = set()  # user ids with a sync in progress (browser timer and background job must not overlap)
+
+
+def sync_user(db: Session, user: models.User, background: bool = False) -> dict:
+    """Pull the newest comments for recent posts on every connected account and analyse the new ones.
+    Used by the dashboard timer (POST /sync) and by the server's background job."""
+    with _sync_guard:
+        if user.id in _syncing:
+            return {"synced_at": now().isoformat() + "Z", "accounts": [], "new": 0, "analyzed": 0, "skipped": True}
+        _syncing.add(user.id)
+    try:
+        accts = db.scalars(select(models.ConnectedAccount).where(models.ConnectedAccount.user_id == user.id)).all()
+        report, new_all = [], []
+        for a in accts:
+            entry = {"platform": a.platform, "posts_checked": 0, "new": 0, "error": None}
+            if background and a.status == "expired":
+                entry["error"] = a.last_error or "Reconnect needed"
+                report.append(entry)
+                continue  # don't hammer the platform with a token we know is dead
+            try:
+                tok = account_token(db, a)
+                if a.platform == "youtube":
+                    ch = youtube.channel(tok)
+                    recent = youtube.videos(tok, ch["uploads"])["items"][:SYNC_RECENT_UPLOADS] if ch and ch.get("uploads") else []
+                else:
+                    recent = instagram.media(tok, a.external_id, limit=SYNC_RECENT_UPLOADS)["items"]
+                tracked = db.scalars(select(models.Post).where(models.Post.user_id == user.id, models.Post.source == a.platform)
+                                     .order_by(models.Post.created_at.desc()).limit(SYNC_MAX_POSTS)).all()
+                metas, seen = [], set()
+                for m in recent + [{"id": p.external_id, "title": p.title, "url": p.url, "thumbnail": p.thumbnail} for p in tracked]:
+                    if m["id"] not in seen and len(metas) < SYNC_MAX_POSTS:
+                        seen.add(m["id"])
+                        metas.append(m)
+                for m in metas:
+                    raw = (youtube.comments(tok, m["id"], SYNC_COMMENTS_PER_POST) if a.platform == "youtube"
+                           else instagram.comments(tok, m["id"], SYNC_COMMENTS_PER_POST))
+                    new = _store(db, user, a.platform, m, raw)
+                    entry["new"] += len(new)
+                    new_all += new
+                entry["posts_checked"] = len(metas)
+            except PlatformError as e:
+                db.rollback()
+                entry["error"] = e.message
+            except Exception as e:  # noqa: BLE001 — a network blip on one platform must not break the other
+                db.rollback()
+                log.warning("sync %s for user %s failed: %r", a.platform, user.id, e)
+                entry["error"] = f"Could not reach {'YouTube' if a.platform == 'youtube' else 'Instagram'} right now ({type(e).__name__}). Will retry on the next sync."
+            report.append(entry)
+        res = {"synced_at": now().isoformat() + "Z", "accounts": report, "new": len(new_all)}
+        res.update(analyze_comments(db, user, new_all))
+        return res
+    finally:
+        with _sync_guard:
+            _syncing.discard(user.id)
+
+
 @router.post("/sync")
 def sync(user=Depends(get_current_user), db: Session = Depends(get_db)):
-    """Pull the newest comments for your recent posts on every connected account and analyse the new ones.
-    Called by the dashboard on a timer so the app stays current without manual fetching."""
-    accts = db.scalars(select(models.ConnectedAccount).where(models.ConnectedAccount.user_id == user.id)).all()
-    report, new_all = [], []
-    for a in accts:
-        entry = {"platform": a.platform, "posts_checked": 0, "new": 0, "error": None}
-        try:
-            tok = account_token(db, a)
-            if a.platform == "youtube":
-                ch = youtube.channel(tok)
-                recent = youtube.videos(tok, ch["uploads"])["items"][:SYNC_RECENT_UPLOADS] if ch and ch.get("uploads") else []
-            else:
-                recent = instagram.media(tok, a.external_id, limit=SYNC_RECENT_UPLOADS)["items"]
-            tracked = db.scalars(select(models.Post).where(models.Post.user_id == user.id, models.Post.source == a.platform)
-                                 .order_by(models.Post.created_at.desc()).limit(SYNC_MAX_POSTS)).all()
-            metas, seen = [], set()
-            for m in recent + [{"id": p.external_id, "title": p.title, "url": p.url, "thumbnail": p.thumbnail} for p in tracked]:
-                if m["id"] not in seen and len(metas) < SYNC_MAX_POSTS:
-                    seen.add(m["id"])
-                    metas.append(m)
-            for m in metas:
-                raw = (youtube.comments(tok, m["id"], SYNC_COMMENTS_PER_POST) if a.platform == "youtube"
-                       else instagram.comments(tok, m["id"], SYNC_COMMENTS_PER_POST))
-                new = _store(db, user, a.platform, m, raw)
-                entry["new"] += len(new)
-                new_all += new
-            entry["posts_checked"] = len(metas)
-        except PlatformError as e:
-            db.rollback()
-            entry["error"] = e.message
-        report.append(entry)
-    res = {"synced_at": now().isoformat() + "Z", "accounts": report, "new": len(new_all)}
-    res.update(analyze_comments(db, user, new_all))
-    return res
+    """Called by the dashboard on a timer (and the Sync button) so the app stays current without manual fetching."""
+    return sync_user(db, user)

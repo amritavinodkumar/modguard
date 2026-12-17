@@ -51,7 +51,8 @@ cd backend && .venv/bin/python -m pytest -q
 
 | Feature | Without credentials |
 |---|---|
-| Email/password auth, forgot/reset password | ✅ (in development the reset link is shown on screen because no email service is configured) |
+| Sign in with email **or username** + password, forgot/reset password | ✅ (in development the reset link is shown on screen because no email service is configured) |
+| Light / dark mode (switch in the top bar, remembered per device) | ✅ |
 | Quick text test (paste comments, see how they are classified) | ✅ with the built-in **rule-based analyzer** |
 | YouTube login, comment fetching, live auto-sync and moderation | ⚙️ Needs Google credentials (below). Tested with a real channel |
 | Instagram login, fetching and moderation (Unified Login) | ⚙️ Needs Meta credentials and an HTTPS tunnel (below). Tested against a simulated Meta API only; **not yet tested with real credentials** |
@@ -65,7 +66,7 @@ cd backend && .venv/bin/python -m pytest -q
 ```
 React (Vite, Tailwind, Recharts) ──/api──► FastAPI
                                              ├── Auth (bcrypt + JWT), validation, per-user data isolation
-                                             ├── Ingestion: Instagram API │ YouTube Data API v3 (manual fetch + auto-sync every 5 min)
+                                             ├── Ingestion: Instagram API │ YouTube Data API v3 (manual fetch + server auto-sync every 10 min + browser sync every 5 min)
                                              ├── SQLite (SQLAlchemy 2, PostgreSQL-compatible schema)
                                              ├── Analysis pipeline:  n8n webhook → Gemini API → rule-based analyzer (automatic fallback)
                                              │      └── creator-preference policy layer (applied to every engine's output)
@@ -92,9 +93,11 @@ n8n/modguard_workflow.json importable n8n workflow
 ```
 
 ### Live sync
-While MODGUARD is open, it calls `POST /api/accounts/sync` every 5 minutes (and when you click the sync button in the top bar).
-For each connected account it checks your 3 newest posts/videos plus the posts you already track (up to 6), stores new comments and analyses them.
-On YouTube one sync costs about 10 quota units, well inside the free 10,000 units/day.
+* **On the server:** while the backend is running, a background job syncs every connected account every `AUTO_SYNC_MINUTES` (default 10), even when nobody has MODGUARD open. Set it to `0` to turn it off. It skips accounts whose access has expired until they are reconnected.
+* **In the browser:** while MODGUARD is open, it also calls `POST /api/accounts/sync` every 5 minutes and when you click the sync button, so new comments appear on screen quickly.
+* The two never run at the same time for the same user; an overlapping request is skipped.
+* For each connected account a sync checks your 3 newest posts/videos plus the posts you already track (up to 6), stores new comments and analyses them. A network error on one platform does not stop the other.
+* YouTube quota: one sync costs about 8-10 units. With both running all day that is roughly 3,500 of the free 10,000 units/day.
 
 Demo mode, the sample comments and dataset upload were removed. On startup the backend deletes any leftover demo account, sample comments and uploaded-dataset rows.
 
@@ -184,14 +187,15 @@ Token handling:
 1. At https://console.cloud.google.com, create a project and enable **YouTube Data API v3**.
 2. **OAuth consent screen**:
    * Choose External and leave it in Testing.
-   * Add your Google account as a **test user**.
+   * Add your Google account as a **test user**. While the app is in *Testing*, **only listed test users can sign in with Google** (up to 100). To let anyone sign in with YouTube, publish the app and complete Google's verification for the `youtube.force-ssl` scope. Until then, other people can create a MODGUARD account with email/username + password.
    * Add the scopes `openid`, `email`, `profile` and `https://www.googleapis.com/auth/youtube.force-ssl`. `youtube.force-ssl` is a *sensitive* scope, so production use needs Google verification.
 3. **Credentials → Create credentials → OAuth client ID → Web application**:
    * Authorized redirect URI: `http://localhost:8000/api/oauth/youtube/callback` (the value of `GOOGLE_REDIRECT_URI`).
 4. Copy the Client ID and Secret into `backend/.env`:
    * `GOOGLE_CLIENT_ID`
    * `GOOGLE_CLIENT_SECRET`
-5. The flow uses PKCE and `access_type=offline` to get a refresh token. Tokens are encrypted at rest, refreshed automatically and revoked when you disconnect.
+5. Google always shows its account chooser (`prompt=select_account`), so people can pick **Use another account** on a device where their Gmail is not saved.
+6. The flow uses PKCE and `access_type=offline` to get a refresh token. Tokens are encrypted at rest, refreshed automatically and revoked when you disconnect.
 
 **Capabilities:**
 * List your channel's uploads and read comment threads (1 quota unit per page).
@@ -213,9 +217,11 @@ Token handling:
 ---
 
 ## Limitations and honesty notes
-* **The fallback analyzer is rule-based.** It is transparent (it lists its signals) and handles the required examples, but **its accuracy has not been measured** on a labelled dataset. Use Gemini for real moderation.
+* **The fallback analyzer is rule-based.** It is transparent (it lists its signals). It now recognises sarcasm, jokes, backhanded compliments and indirect put-downs written in plain English, checked against 87 hand-written tricky examples in `backend/tests/tricky_cases.py`. On the second batch of 30, written before its rules were tuned, it first scored 21/30 with no friendly comment flagged as harassment; it now passes all 87. These are developer-written examples, **not a measured accuracy on real comments**. Rules cannot understand context the way Gemini can, so use Gemini for real moderation.
+* **The Gemini prompt** spells out sarcasm, jokes, backhanded compliments and indirect harm with examples, and includes each comment's post title. It has not been evaluated on a labelled dataset.
 * **Tamil and Tanglish support** is a small hand-built lexicon plus Gemini's multilingual ability. It has not been evaluated for accuracy.
 * **Instagram and YouTube OAuth, fetching and moderation** are implemented against the official API documentation but **untested with real credentials**. Expect small fixes during first real use, such as API version or field changes.
 * **Pattern detection** uses heuristics: near-duplicate text, time windows and repeat counts. It reports *evidence levels*, never intent.
 * There is no email service, so the password-reset link is only shown on screen in development mode.
-* Live sync runs while the app is open in a browser tab; there is no background worker syncing when nobody is signed in.
+* The background sync runs inside the backend process: if the backend is stopped, nothing syncs. For an always-on service, deploy the backend to a server.
+* Instagram sign-in only works for accounts with a role on your Meta app until it passes Meta App Review; Google sign-in only works for listed test users until the app is verified. Email/username + password sign-in works for everyone.
