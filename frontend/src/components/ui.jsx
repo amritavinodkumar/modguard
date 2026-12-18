@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Loader2, X, Inbox, Moon, Sun } from 'lucide-react'
 import { useChartInk, useTheme } from '../context/ThemeContext'
 import { CATEGORY_LABEL, CATEGORY_STYLE, SENTIMENT_STYLE, SEVERITY_STYLE, titleCase } from '../lib/format'
@@ -54,10 +54,10 @@ export function CountUp({ value }) {
   return <>{v.toLocaleString()}</>
 }
 
-export function Stat({ label, value, hint, icon: Icon, tone = 'lavender' }) {
+export function Stat({ label, value, hint, icon: Icon, tone = 'lavender', attention = false }) {
   const [text, glow] = TONES[tone] || TONES.lavender
   return (
-    <div className="card card-lift group overflow-hidden p-5">
+    <div className={`card card-lift group overflow-hidden p-5 ${attention ? 'glow-ring' : ''}`}>
       <span className={`pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-gradient-to-br ${glow} to-transparent opacity-40 blur-2xl transition-opacity duration-500 group-hover:opacity-80`} />
       <div className="relative flex items-center justify-between">
         <p className="text-xs font-medium text-mist-400">{label}</p>
@@ -88,7 +88,7 @@ export function LiveDot({ state = 'on', className = '' }) {
 export function Empty({ icon: Icon = Inbox, title, children, action }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      <span className="relative mb-4">
+      <span className="bob relative mb-4">
         <span className="absolute inset-0 rounded-2xl bg-gradient-to-br from-accent-cyan/40 via-accent-lavender/40 to-accent-pink/40 blur-xl" />
         <span className="relative flex rounded-2xl border border-white/10 bg-ink-800/80 p-3.5 text-accent-lavender"><Icon size={22} /></span>
       </span>
@@ -145,11 +145,13 @@ export function Toggle({ checked, onChange, label, description }) {
 }
 
 export function ConfidenceBar({ value }) {
+  const [shown, setShown] = useState(false)
+  useEffect(() => { const id = requestAnimationFrame(() => setShown(true)); return () => cancelAnimationFrame(id) }, [])
   if (value == null) return null
   const p = Math.round(value * 100)
   return (
     <span className="inline-flex items-center gap-2 text-xs tabular-nums text-mist-300" title="Model confidence">
-      <span className="h-1.5 w-14 overflow-hidden rounded-full bg-white/[0.07]"><span className="block h-full rounded-full bg-gradient-to-r from-accent-cyan via-accent-lavender to-accent-pink transition-[width] duration-700" style={{ width: `${p}%` }} /></span>
+      <span className="h-1.5 w-14 overflow-hidden rounded-full bg-white/[0.07]"><span className="block h-full rounded-full bg-gradient-to-r from-accent-cyan via-accent-lavender to-accent-pink transition-[width] duration-1000 ease-out" style={{ width: shown ? `${p}%` : 0 }} /></span>
       {p}%
     </span>
   )

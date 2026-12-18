@@ -50,17 +50,24 @@ function LiveStatus() {
   )
 }
 
+const REDUCED = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
 // Moves a soft light inside whichever card the pointer is over (CSS vars --mx/--my, used by .card).
 function useSpotlight() {
   const last = useRef(null)
   return useCallback((e) => {
     const card = e.target.closest?.('.card')
-    if (last.current && last.current !== card) { last.current.style.removeProperty('--mx'); last.current.style.removeProperty('--my') }
+    if (last.current && last.current !== card) for (const k of ['--mx', '--my', '--rx', '--ry']) last.current.style.removeProperty(k)
     last.current = card
     if (!card) return
     const r = card.getBoundingClientRect()
     card.style.setProperty('--mx', `${e.clientX - r.left}px`)
     card.style.setProperty('--my', `${e.clientY - r.top}px`)
+    if (card.classList.contains('card-lift') && e.pointerType === 'mouse' && !REDUCED()) {
+      // gentle 3D tilt towards the cursor (max ~5 degrees)
+      card.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * 10}deg`)
+      card.style.setProperty('--rx', `${(0.5 - (e.clientY - r.top) / r.height) * 10}deg`)
+    }
   }, [])
 }
 
@@ -88,8 +95,8 @@ function Shell() {
                       ? 'bg-gradient-to-r from-accent-cyan/[0.14] via-accent-lavender/[0.12] to-transparent text-mist-100 ring-1 ring-inset ring-white/[0.08]'
                       : 'text-mist-400 hover:translate-x-0.5 hover:bg-white/[0.04] hover:text-mist-100'}`}>
                     {({ isActive }) => (<>
-                      {isActive && <span className="absolute -left-3 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-gradient-to-b from-accent-cyan via-accent-lavender to-accent-pink shadow-[0_0_12px_rgba(196,181,253,0.8)]" />}
-                      <Icon size={17} className={`transition-colors ${isActive ? 'text-accent-lavender' : 'text-mist-500 group-hover:text-accent-cyan'}`} />{label}
+                      {isActive && <span className="nav-bar absolute -left-3 top-[calc(50%-12px)] h-6 w-1 rounded-r-full bg-gradient-to-b from-accent-cyan via-accent-lavender to-accent-pink shadow-[0_0_12px_rgba(196,181,253,0.8)]" />}
+                      <Icon size={17} className={`transition-all duration-300 group-hover:scale-110 group-hover:-rotate-6 ${isActive ? 'text-accent-lavender' : 'text-mist-500 group-hover:text-accent-cyan'}`} />{label}
                     </>)}
                   </NavLink>
                 </li>
@@ -132,7 +139,7 @@ function Shell() {
           <LiveStatus />
           <ThemeToggle />
         </header>
-        <main key={loc.pathname} className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-8"><Outlet /></main>
+        <main key={loc.pathname} className="page-in mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-8"><Outlet /></main>
       </div>
     </div>
   )

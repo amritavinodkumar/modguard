@@ -50,7 +50,8 @@ html.theme-switching, html.theme-switching * { transition: background-color .35s
       linear-gradient(180deg, var(--card-a), var(--card-b));
   }
   .card:hover { border-color: rgba(196,181,253,0.16); }
-  .card-lift:hover { transform: translateY(-4px); box-shadow: 0 0 0 1px rgba(196,181,253,0.25), 0 10px 40px -12px rgba(196,181,253,0.35), 0 4px 18px -8px rgba(103,232,249,0.25); }
+  .card-lift { transform-style: preserve-3d; will-change: transform; }
+  .card-lift:hover { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-4px); box-shadow: 0 0 0 1px rgba(196,181,253,0.25), 0 10px 40px -12px rgba(196,181,253,0.35), 0 4px 18px -8px rgba(103,232,249,0.25); }
   .card-pad { @apply p-5; }
   .panel { @apply rounded-xl border border-white/[0.06] bg-white/[0.025]; }
 
@@ -74,7 +75,7 @@ html.theme-switching, html.theme-switching * { transition: background-color .35s
 
   /* ---------- type ---------- */
   .h-page { @apply text-2xl font-semibold tracking-tight text-mist-100; }
-  .text-gradient { @apply bg-clip-text text-transparent; background-image: var(--gradient-text); }
+  .text-gradient { @apply bg-clip-text text-transparent; background-image: var(--gradient-text); background-size: 200% auto; animation: drift 7s ease-in-out infinite alternate; }
   .muted { @apply text-mist-400; }
   .link { @apply font-medium text-accent-lavender transition-colors hover:text-accent-pink; }
   .eyebrow { @apply text-[10px] font-semibold uppercase tracking-[0.16em] text-mist-500; }
@@ -109,6 +110,32 @@ html.theme-switching, html.theme-switching * { transition: background-color .35s
 @keyframes ping { 75%, 100% { transform: scale(2.6); opacity: 0; } }
 @keyframes sheen { from { background-position: 0% 50% } to { background-position: 200% 50% } }
 
+@keyframes drift { from { background-position: 0% 50% } to { background-position: 100% 50% } }
+@keyframes bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); filter: blur(4px) } to { opacity: 1; transform: none; filter: none } }
+@keyframes bar-in { from { transform: scaleY(0) } to { transform: scaleY(1) } }
+@keyframes spin-angle { to { --angle: 360deg } }
+@property --angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+
+.page-in { animation: page-in .45s cubic-bezier(.2,.7,.2,1) both; }
+.bob { animation: bob 4s ease-in-out infinite; }
+.nav-bar { animation: bar-in .3s cubic-bezier(.2,.7,.2,1) both; transform-origin: center; }
+/* arrows nudge forward when their button or link is hovered */
+.lucide-arrow-right, .lucide-chevron-right { transition: transform .2s ease-out; }
+a:hover > .lucide-arrow-right, button:hover > .lucide-arrow-right, a:hover > .lucide-chevron-right { transform: translateX(3px); }
+/* rotating gradient outline for things that need attention */
+.glow-ring::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: conic-gradient(from var(--angle), transparent 0 60%, rgb(var(--cyan) / .9), rgb(var(--lavender) / .9), rgb(var(--pink) / .9), transparent 95%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: spin-angle 4s linear infinite;
+}
+/* list rows slide in one after another */
+.rows > * { animation: rise .45s cubic-bezier(.2,.7,.2,1) both; }
+.rows > *:nth-child(2) { animation-delay: .04s } .rows > *:nth-child(3) { animation-delay: .08s } .rows > *:nth-child(4) { animation-delay: .12s }
+.rows > *:nth-child(5) { animation-delay: .16s } .rows > *:nth-child(6) { animation-delay: .2s } .rows > *:nth-child(n+7) { animation-delay: .24s }
+
 @media (prefers-reduced-motion: reduce) {
+  .card-lift:hover { transform: none; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

@@ -194,7 +194,7 @@ export default function PostAnalysis() {
               ))}
               {filter && <button className="link text-xs" onClick={() => setFilter('')}>Clear</button>}
             </div>
-            {!comments ? <Loading compact /> : comments.items.length === 0 ? <Empty title="No comments on this post" /> : comments.items.filter((c) => !filter || c.category === filter).map((c) => <CommentCard key={c.id} c={c} compact onAction={(action, cs) => setPending({ action, comments: cs })} />)}
+            {!comments ? <Loading compact /> : comments.items.length === 0 ? <Empty title="No comments on this post" /> : <div className="rows" key={filter}>{comments.items.filter((c) => !filter || c.category === filter).map((c) => <CommentCard key={c.id} c={c} compact onAction={(action, cs) => setPending({ action, comments: cs })} />)}</div>}
           </Card>
         </div>
       )}

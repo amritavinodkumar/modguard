@@ -132,7 +132,7 @@ export default function Moderation() {
             {view === 'queue' ? 'All flagged comments have a decision. New flagged comments appear here automatically as they are synced and analysed.' : 'Try changing the filters.'}
           </Empty>
         ) : (
-          <div>{items.map((c) => <CommentCard key={c.id} c={c} selected={sel.has(c.id)} onSelect={toggle} onAction={(action, comments) => setPending({ action, comments })} />)}</div>
+          <div className="rows">{items.map((c) => <CommentCard key={c.id} c={c} selected={sel.has(c.id)} onSelect={toggle} onAction={(action, comments) => setPending({ action, comments })} />)}</div>
         )}
         {data && data.total > items.length && (
           <div className="border-t border-white/[0.06] p-3 text-center"><button className="btn-ghost btn-sm" onClick={() => setLimit(limit + 50)}>Load more ({data.total - items.length} remaining)</button></div>

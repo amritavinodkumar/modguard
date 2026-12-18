@@ -48,7 +48,7 @@ export default function Dashboard() {
             <Stat label="Comments analysed" value={t.analyzed} hint={`${t.posts} post${t.posts === 1 ? '' : 's'}${t.comments - t.analyzed ? ` · ${t.comments - t.analyzed} awaiting analysis` : ''}`} icon={MessageSquareText} tone="cyan" />
             <Stat label="Harassment detected" value={t.harassment} hint="Harassment, hate speech & threats" icon={ShieldAlert} tone="pink" />
             <Stat label="Spam detected" value={t.spam} hint="Links, scams, self-promotion" icon={Ban} tone="amber" />
-            <Stat label="Needs your review" value={t.needs_review} hint="Flagged and awaiting a decision" icon={Eye} tone="lavender" />
+            <Stat label="Needs your review" value={t.needs_review} hint="Flagged and awaiting a decision" icon={Eye} tone="lavender" attention={t.needs_review > 0} />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">
