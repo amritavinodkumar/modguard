@@ -6,6 +6,7 @@ import App from './App.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { ToastProvider } from './components/Toast.jsx'
 import { ThemeProvider } from './context/ThemeContext.jsx'
+import { PlatformProvider } from './context/PlatformContext.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -13,7 +14,9 @@ createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
-          <App />
+          <PlatformProvider>
+            <App />
+          </PlatformProvider>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

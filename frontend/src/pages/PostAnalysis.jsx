@@ -6,6 +6,7 @@ import CommentCard from '../components/CommentCard'
 import ActionConfirm from '../components/ActionConfirm'
 import { InstagramGlyph, YouTubeGlyph } from '../components/PlatformIcons'
 import { useToast } from '../components/Toast'
+import { usePlatform } from '../context/PlatformContext'
 import { api, qs } from '../lib/api'
 import { ACTION_LABEL, ENGINE_LABEL } from '../lib/format'
 import { useAuth } from '../context/AuthContext'
@@ -14,7 +15,8 @@ import { useSync } from '../context/SyncContext'
 function FetchPanel({ onFetched }) {
   const { user } = useAuth()
   const toast = useToast()
-  const [platform, setPlatform] = useState(user.connected?.instagram && !user.connected?.youtube ? 'instagram' : 'youtube')
+  const { platform: scope } = usePlatform()
+  const [platform, setPlatform] = useState(scope || (user.connected?.instagram && !user.connected?.youtube ? 'instagram' : 'youtube'))
   const [url, setUrl] = useState('')
   const [media, setMedia] = useState(null)
   const [mediaErr, setMediaErr] = useState('')
@@ -45,7 +47,7 @@ function FetchPanel({ onFetched }) {
   return (
     <div className="space-y-5">
       <div className="tabs">
-        {[['youtube', 'YouTube', YouTubeGlyph], ['instagram', 'Instagram', InstagramGlyph]].map(([k, l, G]) => (
+        {[['youtube', 'YouTube', YouTubeGlyph], ['instagram', 'Instagram', InstagramGlyph]].filter(([k]) => !scope || k === scope).map(([k, l, G]) => (
           <button key={k} onClick={() => setPlatform(k)} className={`tab ${platform === k ? 'tab-active' : ''}`}><G size={15} /> {l}</button>
         ))}
       </div>

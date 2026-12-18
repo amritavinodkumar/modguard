@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, ScanSearch, ShieldCheck, Radar, HeartPulse, SlidersHorizontal, History, Link2, Settings,
-  LogOut, Menu, X, RefreshCw, Plus,
+  LogOut, Menu, X, RefreshCw, Plus, LayoutGrid,
 } from 'lucide-react'
 import Logo from './Logo'
 import Background from './Background'
 import { LiveDot, ThemeToggle } from './ui'
 import { useAuth } from '../context/AuthContext'
+import { usePlatform } from '../context/PlatformContext'
+import { InstagramGlyph, YouTubeGlyph } from './PlatformIcons'
 import { SyncProvider, useSync } from '../context/SyncContext'
 import { timeAgo } from '../lib/format'
 
@@ -28,6 +30,34 @@ const NAV = [
     { to: '/settings', label: 'Settings', icon: Settings },
   ] },
 ]
+
+// All / Instagram / YouTube switch: every page then shows only the chosen platform.
+function PlatformSwitch() {
+  const { platform, setPlatform } = usePlatform()
+  const { user } = useAuth()
+  const opts = [
+    { k: '', label: 'All', Icon: LayoutGrid },
+    { k: 'instagram', label: 'Instagram', Icon: InstagramGlyph },
+    { k: 'youtube', label: 'YouTube', Icon: YouTubeGlyph },
+  ]
+  return (
+    <div role="radiogroup" aria-label="Show platform" className="relative flex items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.04] p-1 backdrop-blur">
+      {opts.map(({ k, label, Icon }) => {
+        const on = platform === k
+        const connected = !k || user?.connected?.[k]
+        return (
+          <button key={label} role="radio" aria-checked={on} disabled={!connected} onClick={() => setPlatform(k)}
+            title={connected ? `Show ${k ? label + ' only' : 'all platforms'}` : `${label} is not connected`}
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-35 sm:px-3 ${on
+              ? 'bg-gradient-to-r from-accent-cyan/40 via-accent-lavender/40 to-accent-pink/40 text-mist-100 shadow-[0_0_18px_-6px_rgba(196,181,253,0.8)] ring-1 ring-inset ring-white/20'
+              : 'text-mist-400 hover:bg-white/[0.06] hover:text-mist-100'}`}>
+            <Icon size={14} /><span className={k ? 'hidden sm:inline' : ''}>{label}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
 function LiveStatus() {
   const { syncing, lastSync, hasAccounts, syncNow } = useSync()
@@ -77,6 +107,7 @@ function Shell() {
   const nav = useNavigate()
   const loc = useLocation()
   const spotlight = useSpotlight()
+  const { platform } = usePlatform()
   const initials = (user?.name || 'U').split(' ').map((s) => s[0]).join('').slice(0, 2).toUpperCase()
   useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname])
 
@@ -134,12 +165,13 @@ function Shell() {
       <div className="lg:pl-64">
         <header className="sticky top-0 z-20 flex h-[68px] items-center gap-3 border-b border-white/[0.06] bg-ink-900/60 px-4 backdrop-blur-2xl sm:px-6 lg:px-8">
           <button className="rounded-full p-2 text-mist-300 hover:bg-white/10 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
-          <div className="lg:hidden"><Logo withText={false} /></div>
+          <div className="hidden sm:block lg:hidden"><Logo withText={false} /></div>
+          <PlatformSwitch />
           <div className="flex-1" />
           <LiveStatus />
           <ThemeToggle />
         </header>
-        <main key={loc.pathname} className="page-in mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-8"><Outlet /></main>
+        <main key={`${loc.pathname}:${platform}`} className="page-in mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-8"><Outlet /></main>
       </div>
     </div>
   )

@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api", tags=["insights"])
 
 
 def _data(db, user, scope=None):
-    srcs = mode_sources(user)
+    srcs = mode_sources(user, scope)
     comments = db.scalars(select(models.Comment).where(models.Comment.user_id == user.id,
                                                        models.Comment.source.in_(srcs))
                           .options(selectinload(models.Comment.post))).all()

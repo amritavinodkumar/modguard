@@ -92,6 +92,9 @@ frontend/src/pages/        10 app pages + reset password + OAuth completion
 n8n/modguard_workflow.json importable n8n workflow
 ```
 
+### Platform switch
+The **All · Instagram · YouTube** switch in the top bar limits every page (overview, moderation queue, post analysis, harassment intelligence, community health and history) to the chosen platform. The choice is remembered on that device; a platform that is not connected cannot be selected. API: add `scope=instagram` or `scope=youtube` to `GET /api/comments`, `/api/posts`, `/api/dashboard`, `/api/analytics/health`, `/api/intelligence` and `/api/moderation/history`.
+
 ### Live sync
 * **On the server:** while the backend is running, a background job syncs every connected account every `AUTO_SYNC_MINUTES` (default 10), even when nobody has MODGUARD open. Set it to `0` to turn it off. It skips accounts whose access has expired until they are reconnected.
 * **In the browser:** while MODGUARD is open, it also calls `POST /api/accounts/sync` every 5 minutes and when you click the sync button, so new comments appear on screen quickly.

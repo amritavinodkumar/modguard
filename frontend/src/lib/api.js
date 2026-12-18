@@ -9,7 +9,14 @@ export class ApiError extends Error {
   constructor(message, status) { super(message); this.status = status }
 }
 
+// The platform chosen in the top bar ('' = all, 'instagram', 'youtube'). Every read of comments, posts,
+// statistics and history is limited to it, so each page shows only that platform.
+let scope = ''
+export const setScope = (s) => { scope = s || '' }
+const SCOPED = /^\/(comments|posts|dashboard|analytics\/health|intelligence|moderation\/history)(\?|$)/
+
 export async function api(path, { method = 'GET', body, form, signal } = {}) {
+  if (scope && method === 'GET' && SCOPED.test(path) && !/[?&]scope=/.test(path)) path += `${path.includes('?') ? '&' : '?'}scope=${scope}`
   const headers = {}
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`

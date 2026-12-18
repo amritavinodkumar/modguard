@@ -5,6 +5,7 @@ import CommentCard from '../components/CommentCard'
 import ActionConfirm from '../components/ActionConfirm'
 import BulkRemoveTray from '../components/BulkRemoveTray'
 import { useToast } from '../components/Toast'
+import { usePlatform } from '../context/PlatformContext'
 import { api, qs } from '../lib/api'
 import { CATEGORY_LABEL } from '../lib/format'
 import { useSync } from '../context/SyncContext'
@@ -14,6 +15,7 @@ const opt = (label, value) => ({ label, value })
 export default function Moderation() {
   const { version } = useSync()
   const [view, setView] = useState('queue')
+  const { platform: scope } = usePlatform()
   const [f, setF] = useState({ sentiment: '', category: '', severity: '', platform: '', search: '' })
   const [search, setSearch] = useState('')
   const [data, setData] = useState(null)
@@ -105,7 +107,7 @@ export default function Moderation() {
           <Select aria-label="Sentiment" value={f.sentiment} onChange={(v) => setF({ ...f, sentiment: v })} options={[opt('All sentiment', ''), opt('Positive', 'positive'), opt('Neutral', 'neutral'), opt('Negative', 'negative')]} />
           <Select aria-label="Category" value={f.category} onChange={(v) => setF({ ...f, category: v })} options={[opt('All categories', ''), ...Object.entries(CATEGORY_LABEL).map(([k, l]) => opt(l, k))]} />
           <Select aria-label="Severity" value={f.severity} onChange={(v) => setF({ ...f, severity: v })} options={[opt('All severity', ''), opt('Critical', 'critical'), opt('High', 'high'), opt('Medium', 'medium'), opt('Low', 'low'), opt('None', 'none')]} />
-          <Select aria-label="Platform" value={f.platform} onChange={(v) => setF({ ...f, platform: v })} options={[opt('All platforms', ''), opt('Instagram', 'instagram'), opt('YouTube', 'youtube')]} />
+          {!scope && <Select aria-label="Platform" value={f.platform} onChange={(v) => setF({ ...f, platform: v })} options={[opt('All platforms', ''), opt('Instagram', 'instagram'), opt('YouTube', 'youtube')]} />}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.06] bg-black/20 px-4 py-2.5 text-sm">

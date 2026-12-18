@@ -458,3 +458,28 @@ def test_outdated_analysis_is_refreshed_automatically(monkeypatch):
     c.post("/api/accounts/sync", headers=h)  # the refresh runs as a background task after the response
     got = next(i for i in c.get("/api/comments?page_size=100", headers=h).json()["items"] if i["id"] == cid)
     assert got["category"] != "safe" and got["recommended_action"] != "approve" and got["sentiment"] == "negative"
+
+
+def test_platform_scope_limits_every_view(monkeypatch):
+    """Choosing Instagram or YouTube shows only that platform's comments, posts, stats and history."""
+    from app import models
+    from app.database import SessionLocal
+
+    h, _ = connect_youtube("scope@example.com", monkeypatch)
+    c.post("/api/accounts/sync", headers=h)
+    uid = c.get("/api/auth/me", headers=h).json()["id"]
+    with SessionLocal() as db:  # add one Instagram post + comment next to the YouTube ones
+        p = models.Post(user_id=uid, source="instagram", platform="instagram", external_id="ig-scope-1", title="IG post")
+        db.add(p); db.flush()
+        db.add(models.Comment(user_id=uid, post_id=p.id, source="instagram", platform="instagram", external_id="igc-1",
+                              text="you are an idiot", author_name="x", content_hash="scope-ig-1", analyzed=True,
+                              category="harassment", severity="medium", flagged=True, status="pending"))
+        db.commit()
+    all_ = c.get("/api/comments?limit=500", headers=h).json()["items"]
+    ig = c.get("/api/comments?limit=500&scope=instagram", headers=h).json()["items"]
+    yt = c.get("/api/comments?limit=500&scope=youtube", headers=h).json()["items"]
+    assert {i["platform"] for i in ig} == {"instagram"} and {i["platform"] for i in yt} == {"youtube"}
+    assert len(ig) + len(yt) == len(all_)
+    assert {p["platform"] for p in c.get("/api/posts?scope=instagram", headers=h).json()} == {"instagram"}
+    assert c.get("/api/dashboard?scope=instagram", headers=h).json()["totals"]["comments"] == 1
+    assert c.get("/api/moderation/history?scope=instagram", headers=h).json()["total"] == 0

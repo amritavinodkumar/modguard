@@ -29,9 +29,10 @@ def get_prefs(db: Session, user: models.User) -> models.Preference:
     return p
 
 
-def mode_sources(user: models.User | None = None) -> set[str]:
-    """MODGUARD now works on connected accounts only (demo and dataset modes were removed)."""
-    return LIVE_SOURCES
+def mode_sources(user: models.User | None = None, scope: str | None = None) -> set[str]:
+    """Which platforms a request covers. scope "instagram" or "youtube" limits every view to that platform;
+    anything else (or nothing) means all connected platforms."""
+    return {scope} if scope in LIVE_SOURCES else LIVE_SOURCES
 
 
 def analyze_comments(db: Session, user: models.User, comments: list[models.Comment]) -> dict:

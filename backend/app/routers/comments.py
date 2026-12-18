@@ -30,7 +30,7 @@ def comment_out(c: models.Comment) -> dict:
 
 def _q(user, scope: str | None):
     q = select(models.Comment).where(models.Comment.user_id == user.id).options(selectinload(models.Comment.post))
-    return q.where(models.Comment.source.in_(mode_sources(user)))
+    return q.where(models.Comment.source.in_(mode_sources(user, scope)))
 
 
 @router.get("/comments")
@@ -71,7 +71,7 @@ def list_comments(
 @router.get("/posts")
 def list_posts(user=Depends(get_current_user), db: Session = Depends(get_db), scope: str | None = None):
     q = select(models.Post).where(models.Post.user_id == user.id)
-    q = q.where(models.Post.source.in_(mode_sources(user)))
+    q = q.where(models.Post.source.in_(mode_sources(user, scope)))
     posts = db.scalars(q.order_by(models.Post.created_at.desc())).all()
     counts = dict(db.execute(select(models.Comment.post_id, func.count()).where(models.Comment.user_id == user.id)
                              .group_by(models.Comment.post_id)).all())
@@ -161,8 +161,10 @@ def moderate(body: ActionIn, user=Depends(get_current_user), db: Session = Depen
 
 @router.get("/moderation/history")
 def history(user=Depends(get_current_user), db: Session = Depends(get_db), action: str | None = None,
-            platform: str | None = None, search: str | None = None, limit: int = Query(100, le=500), offset: int = 0):
-    q = select(models.ModerationAction).where(models.ModerationAction.user_id == user.id)
+            platform: str | None = None, search: str | None = None, limit: int = Query(100, le=500), offset: int = 0,
+            scope: str | None = None):
+    q = select(models.ModerationAction).where(models.ModerationAction.user_id == user.id,
+                                              models.ModerationAction.source.in_(mode_sources(user, scope)))
     if action:
         q = q.where(models.ModerationAction.action == action)
     if platform:
