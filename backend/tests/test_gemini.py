@@ -23,7 +23,8 @@ def fake_google(monkeypatch):
         monkeypatch.setattr(analyzer.httpx, "Client", lambda **kw: REAL_CLIENT(transport=httpx.MockTransport(handler), **kw))
         monkeypatch.setattr(analyzer.settings, "gemini_api_key", "test-key")
         monkeypatch.setattr(analyzer.settings, "n8n_webhook_url", "")
-        monkeypatch.setattr(analyzer, "RATE_LIMIT_WAIT", 0)
+        monkeypatch.setattr(analyzer.settings, "gemini_requests_per_minute", 100000)
+        monkeypatch.setitem(analyzer._pause, "until", 0.0)
         return calls
     return install
 
@@ -50,7 +51,8 @@ def test_blocked_or_rate_limited_response_gives_clear_warning(fake_google):
     assert engine == "demo" and "SAFETY" in warnings[0]
     fake_google(lambda req: httpx.Response(429, json={"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "quota"}}))
     _, engine, warnings = analyzer.analyze_batch([{"id": "1", "text": "x"}])
-    assert engine == "demo" and "rate limit" in warnings[0]
+    assert engine == "demo" and "per-minute limit" in warnings[0]
+    assert analyzer.gemini_paused()  # further requests wait instead of hammering Google
 
 
 def test_slow_batches_are_split_and_retried_instead_of_dropped(fake_google):
@@ -113,3 +115,51 @@ def test_creator_corrections_are_sent_as_examples_and_health_is_tracked(fake_goo
     fake_google(lambda req: httpx.Response(500, json={"error": {"code": 500, "status": "INTERNAL", "message": "x"}}))
     analyzer.analyze_batch([{"id": "1", "text": "hi"}])
     assert analyzer.engine_status()["gemini_last_error"]
+
+
+def _quota_429(per_day: bool, delay="30s"):
+    quota = "GenerateRequestsPerDayPerProjectPerModel-FreeTier" if per_day else "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"
+    return httpx.Response(429, json={"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "quota", "details": [
+        {"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [{"quotaId": quota}]},
+        {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": delay}]}})
+
+
+def test_rate_limit_pauses_instead_of_hammering(fake_google):
+    """A per-minute 429 stops further requests (no splitting, no retries) and pauses the AI for Google's retry delay."""
+    calls = []
+
+    def handler(req):
+        calls.append(1)
+        return _quota_429(False, "42s")
+    fake_google(handler)
+    items = [{"id": str(i), "text": f"comment {i}"} for i in range(35)]  # 4 batches
+    res, engine, warnings = analyzer.analyze_batch(items)
+    assert len(calls) == 1 and engine == "demo" and len(res) == 35
+    st = analyzer.engine_status()
+    assert st["gemini_paused_until"] and not st["gemini_pause_daily"]
+
+
+def test_daily_quota_moves_to_lighter_model(fake_google, monkeypatch):
+    monkeypatch.setattr(analyzer.settings, "gemini_model", "gemini-flash-latest")
+    seen = []
+
+    def handler(req):
+        seen.append(req.url.path)
+        if analyzer.QUOTA_FALLBACK_MODEL in req.url.path:
+            ids = [c["id"] for c in json.loads(json.loads(req.content)["contents"][0]["parts"][0]["text"].split("Comments:\n", 1)[1])]
+            return httpx.Response(200, json=ok_body(ids))
+        return _quota_429(True)
+    fake_google(handler)
+    res, engine, warnings = analyzer.analyze_batch([{"id": "1", "text": "hi"}, {"id": "2", "text": "yo"}])
+    assert engine == "gemini" and not warnings and res["1"]["engine"] == "gemini"
+    assert any(analyzer.QUOTA_FALLBACK_MODEL in p for p in seen)
+
+
+def test_requests_are_paced(fake_google, monkeypatch):
+    import time as _t
+    fake_google(lambda req: httpx.Response(200, json=ok_body([c["id"] for c in json.loads(
+        json.loads(req.content)["contents"][0]["parts"][0]["text"].split("Comments:\n", 1)[1])])))
+    monkeypatch.setattr(analyzer.settings, "gemini_requests_per_minute", 300)  # 0.2 s apart
+    t0 = _t.monotonic()
+    analyzer.analyze_batch([{"id": str(i), "text": "x"} for i in range(30)])  # 3 requests
+    assert _t.monotonic() - t0 >= 0.35

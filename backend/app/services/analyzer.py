@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 import httpx
@@ -151,13 +151,60 @@ def _gemini_hint(code: int, status: str, message: str, model: str) -> str:
     if code == 404:
         return f"Model '{model}' not found. Set GEMINI_MODEL in backend/.env to a current model, e.g. {FALLBACK_MODEL}."
     if code == 429:
-        return "Gemini rate limit or free-tier quota reached. Wait a minute and try again, or lower ANALYSIS_BATCH_SIZE."
+        return "Gemini rate limit reached."
     if code >= 500:
         return f"Gemini service error {code}. Try again shortly."
     return f"HTTP {code} {status}: {message}"
 
 
+class RateLimited(GeminiError):
+    """Google refused because of the per-minute or per-day free-tier limit."""
+    def __init__(self, daily: bool, wait: float):
+        self.daily, self.wait = daily, wait
+        super().__init__("Gemini's free daily quota is used up" if daily else "Gemini's free per-minute limit was reached")
+
+
+def _rate_limit_info(err: dict) -> tuple[bool, float]:
+    """(is the daily quota used up, seconds Google asks us to wait) from a 429 error body."""
+    daily, wait = False, 60.0
+    for d in err.get("details") or []:
+        for v in d.get("violations") or []:
+            if "perday" in str(v.get("quotaId", "")).lower():
+                daily = True
+        delay = d.get("retryDelay")
+        if isinstance(delay, str) and delay.endswith("s"):
+            try:
+                wait = max(5.0, float(delay[:-1]))
+            except ValueError:
+                pass
+    if "per day" in str(err.get("message", "")).lower():
+        daily = True
+    return daily, (3600.0 if daily else wait)
+
+
+# Pacing shared by every request from this server, so bursts never exceed the free tier's per-minute limit.
+_gate = threading.Lock()
+_last_call = [0.0]
+_pause = {"until": 0.0, "daily": False}
+
+
+def _wait_turn() -> None:
+    if time.time() < _pause["until"]:
+        raise RateLimited(_pause["daily"], _pause["until"] - time.time())
+    with _gate:
+        gap = 60.0 / max(1, settings.gemini_requests_per_minute)
+        delay = _last_call[0] + gap - time.monotonic()
+        if delay > 0:
+            time.sleep(delay)
+        _last_call[0] = time.monotonic()
+
+
+def gemini_paused() -> bool:
+    return time.time() < _pause["until"]
+
+
 def _gemini_call(client: httpx.Client, model: str, payload: dict) -> str:
+    _wait_turn()
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     r = client.post(url, json=payload, headers={"x-goog-api-key": settings.gemini_api_key})
     if r.status_code >= 400:
@@ -165,6 +212,9 @@ def _gemini_call(client: httpx.Client, model: str, payload: dict) -> str:
             err = r.json().get("error", {})
         except ValueError:
             err = {}
+        if r.status_code == 429:
+            daily, wait = _rate_limit_info(err)
+            raise RateLimited(daily, wait)
         raise GeminiError(_gemini_hint(r.status_code, err.get("status", ""), err.get("message", r.text[:200]), model)) \
             if r.status_code != 404 else GeminiError("404")
     data = r.json()
@@ -177,9 +227,9 @@ def _gemini_call(client: httpx.Client, model: str, payload: dict) -> str:
 
 GEMINI_TIMEOUT = 120      # seconds per request; a thinking model can take a while on a full batch
 GEMINI_MAX_BATCH = 10     # small batches answer faster and a failure costs fewer comments
-GEMINI_PARALLEL = 3       # batches sent at the same time (stays inside the free tier's per-minute limit)
 TRANSIENT = (httpx.TimeoutException, httpx.TransportError)
-RATE_LIMIT_WAIT = 8      # seconds to back off after a 429 before retrying
+# When the configured model's free daily quota is used up, this lighter model (which has its own quota) is tried.
+QUOTA_FALLBACK_MODEL = "gemini-flash-lite-latest"
 
 
 def _gemini_payload(batch: list[dict], context: str, thinking: bool) -> dict:
@@ -202,6 +252,7 @@ class _Model:
     def __init__(self):
         self.name = settings.gemini_model or FALLBACK_MODEL
         self.thinking = True
+        self.tried_lite = False
 
 
 def _gemini_batch(client: httpx.Client, model: _Model, batch: list[dict], context: str, depth: int = 0) -> dict[str, dict]:
@@ -218,6 +269,17 @@ def _gemini_batch(client: httpx.Client, model: _Model, batch: list[dict], contex
                 text = _gemini_call(client, model.name, _gemini_payload(batch, context, model.thinking))
             elif msg == "404":
                 raise GeminiError(_gemini_hint(404, "NOT_FOUND", "", model.name))
+            elif isinstance(e, RateLimited) and e.daily and model.name != QUOTA_FALLBACK_MODEL and not model.tried_lite:
+                # the daily quota is per model: carry on with the lighter model's separate quota
+                model.tried_lite = True
+                log.warning("Gemini daily quota used up for %s; trying %s", model.name, QUOTA_FALLBACK_MODEL)
+                model.name = QUOTA_FALLBACK_MODEL
+                try:
+                    text = _gemini_call(client, model.name, _gemini_payload(batch, context, model.thinking))
+                except GeminiError as e2:
+                    if str(e2) == "404":
+                        raise RateLimited(True, 3600) from None
+                    raise
             elif model.thinking and "thinking" in msg.lower():
                 model.thinking = False  # model without a thinking budget setting
                 text = _gemini_call(client, model.name, _gemini_payload(batch, context, False))
@@ -229,13 +291,16 @@ def _gemini_batch(client: httpx.Client, model: _Model, batch: list[dict], contex
         if missing and len(missing) < len(batch) and depth < 3:  # model skipped a few: ask again for just those
             out.update(_gemini_batch(client, model, missing, context, depth + 1))
         return out
+    except RateLimited as e:
+        # Never retry into a limit (splitting would only send more requests): pause the AI and let the
+        # background job re-check these comments once the limit has reset.
+        _pause["until"], _pause["daily"] = time.time() + e.wait, e.daily
+        raise
     except (*TRANSIENT, json.JSONDecodeError, GeminiError) as e:
         retryable = isinstance(e, (TRANSIENT, json.JSONDecodeError)) or any(
-            k in str(e) for k in ("service error", "rate limit", "MAX_TOKENS", "empty response", "malformed"))
+            k in str(e) for k in ("service error", "MAX_TOKENS", "empty response", "malformed"))
         if not retryable or depth >= 3:
             raise
-        if isinstance(e, GeminiError) and "rate limit" in str(e):
-            time.sleep(RATE_LIMIT_WAIT)
         if len(batch) > 1:
             mid = len(batch) // 2
             return {**_gemini_batch(client, model, batch[:mid], context, depth + 1),
@@ -252,15 +317,14 @@ def _run_gemini(items: list[dict], context: str) -> tuple[dict[str, dict], list[
     results: dict[str, dict] = {}
     errors: list[str] = []
 
-    def work(batch):
-        with httpx.Client(timeout=httpx.Timeout(GEMINI_TIMEOUT, connect=15)) as client:
-            return _gemini_batch(client, model, batch, context)
-
-    with ThreadPoolExecutor(max_workers=min(GEMINI_PARALLEL, len(batches) or 1)) as pool:
-        futures = [pool.submit(work, b) for b in batches]
-        for fut in futures:
+    # Batches go one after another, paced by _wait_turn, so a big backlog never trips the per-minute limit.
+    with httpx.Client(timeout=httpx.Timeout(GEMINI_TIMEOUT, connect=15)) as client:
+        for batch in batches:
+            if gemini_paused():  # limit reached: the rest use the rules now and are retried automatically later
+                errors.append(str(RateLimited(_pause["daily"], 0)))
+                break
             try:
-                results.update(fut.result())
+                results.update(_gemini_batch(client, model, batch, context))
             except Exception as exc:  # noqa: BLE001
                 reason = str(exc) if isinstance(exc, GeminiError) else f"{type(exc).__name__}: {exc}"[:200]
                 errors.append(reason)
@@ -300,6 +364,8 @@ def engine_status() -> dict:
         "gemini_last_ok": GEMINI_HEALTH["last_ok"],
         "gemini_last_error": GEMINI_HEALTH["last_error"],
         "gemini_last_error_at": GEMINI_HEALTH["last_error_at"],
+        "gemini_paused_until": datetime.fromtimestamp(_pause["until"], timezone.utc).isoformat() if gemini_paused() else None,
+        "gemini_pause_daily": _pause["daily"] if gemini_paused() else False,
     }
 
 
@@ -422,7 +488,7 @@ def analyze_batch(items: list[dict], prefs=None, examples: list[dict] | None = N
             engine = "gemini"
         if errors:
             missed = sum(1 for it in items if it["id"] not in raw)
-            warnings.append(f"Gemini could not analyse {missed} of {len(items)} comment(s) ({errors[0]}). "
+            warnings.append(f"Gemini could not analyse {missed} of {len(items)} comment(s) ({errors[0].rstrip('.')}). "
                             "Built-in rules were used for those for now; MODGUARD retries them with Gemini automatically in the background.")
 
     out: dict[str, dict] = {}

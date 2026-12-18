@@ -75,7 +75,8 @@ export default function SettingsPage() {
           {ai && engine !== 'demo' && (
             <div className="mb-3 space-y-1 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-xs text-mist-300">
               <p>Last successful AI analysis: <span className="text-white">{ai.gemini_last_ok ? new Date(ai.gemini_last_ok).toLocaleString() : 'not since the server started'}</span></p>
-              {ai.gemini_last_error && <p className="text-warn">Last AI problem ({new Date(ai.gemini_last_error_at).toLocaleString()}): {ai.gemini_last_error}</p>}
+              {ai.gemini_paused_until && <p className="text-warn">AI paused until {new Date(ai.gemini_paused_until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}: Google's free {ai.gemini_pause_daily ? 'daily quota is used up' : 'per-minute limit was reached'}. New comments use the built-in rules meanwhile and are re-checked by the AI automatically afterwards.</p>}
+              {ai.gemini_last_error && !ai.gemini_paused_until && <p className="text-warn">Last AI problem ({new Date(ai.gemini_last_error_at).toLocaleString()}): {ai.gemini_last_error}</p>}
               <p>{ai.awaiting_ai ? `${ai.awaiting_ai} comment(s) were checked by the built-in rules only; they are re-sent to the AI automatically every few minutes.` : 'Every waiting comment has an AI analysis.'}</p>
               <p>{ai.learned_examples ? `The AI is using ${ai.learned_examples} of your recent decisions as examples of your standards.` : 'When you approve or remove comments differently from the AI, those decisions are used as examples for future analysis.'}</p>
             </div>

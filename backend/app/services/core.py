@@ -100,6 +100,8 @@ def retry_with_ai(db: Session, user: models.User, limit: int | None = None) -> i
         _refreshing.add(user.id)
     try:
         ai_on = analyzer.engine_status()["active"] != "demo"
+        if ai_on and analyzer.gemini_paused():
+            return 0  # Gemini limit reached: wait for it to reset instead of re-checking with the rules again
         C = models.Comment
         stale = or_(C.analysis_version.is_(None), C.analysis_version < analyzer.ANALYSIS_VERSION)
         cond = or_(stale, C.analysis_engine == "demo") if ai_on else stale

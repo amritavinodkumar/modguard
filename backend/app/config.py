@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-flash-latest"
     analysis_batch_size: int = 20
+    gemini_requests_per_minute: int = 8  # stay under the free tier's per-minute limit (raise on a paid plan)
 
     # n8n
     n8n_webhook_url: str = ""
