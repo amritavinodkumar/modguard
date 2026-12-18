@@ -4,7 +4,7 @@ import { MessageSquareText, ShieldAlert, Ban, Eye, ArrowRight, Link2, Sparkles, 
 import { Card, CategoryBadge, Empty, HealthRing, Loading, PageHeader, PlatformBadge, Stat, ErrorNote, LiveDot } from '../components/ui'
 import { HBar, SentimentDonut } from '../components/charts'
 import { api } from '../lib/api'
-import { ACTION_LABEL, CATEGORY_LABEL, fmtDate, handle, timeAgo } from '../lib/format'
+import { ACTION_LABEL, CATEGORY_LABEL, fmtDate, handle, PLATFORM_NAME, timeAgo } from '../lib/format'
 import { useAuth } from '../context/AuthContext'
 import { useSync } from '../context/SyncContext'
 
@@ -45,7 +45,7 @@ export default function Dashboard() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Stat label="Comments analysed" value={t.analyzed} hint={`${t.posts} posts · ${t.comments - t.analyzed} pending`} icon={MessageSquareText} tone="cyan" />
+            <Stat label="Comments analysed" value={t.analyzed} hint={`${t.posts} post${t.posts === 1 ? '' : 's'}${t.comments - t.analyzed ? ` · ${t.comments - t.analyzed} awaiting analysis` : ''}`} icon={MessageSquareText} tone="cyan" />
             <Stat label="Harassment detected" value={t.harassment} hint="Harassment, hate speech & threats" icon={ShieldAlert} tone="pink" />
             <Stat label="Spam detected" value={t.spam} hint="Links, scams, self-promotion" icon={Ban} tone="amber" />
             <Stat label="Needs your review" value={t.needs_review} hint="Flagged and awaiting a decision" icon={Eye} tone="lavender" />
@@ -100,7 +100,7 @@ export default function Dashboard() {
                         <span className="ml-auto text-mist-500">{fmtDate(a.created_at)}</span>
                       </div>
                       <p className="mt-1 truncate text-sm text-mist-300">“{a.comment_text}”</p>
-                      <p className="mt-0.5 text-[11px] text-mist-500">{handle(a.author)} · {a.execution === 'platform' ? `applied on ${a.platform}` : a.execution === 'failed' ? 'platform call failed' : 'applied in MODGUARD only'}</p>
+                      <p className="mt-0.5 text-[11px] text-mist-500">{handle(a.author)} · {a.execution === 'platform' ? `applied on ${PLATFORM_NAME[a.platform] || a.platform}` : a.execution === 'failed' ? 'platform call failed' : 'applied in MODGUARD only'}</p>
                     </li>
                   ))}
                 </ul>

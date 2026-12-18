@@ -14,7 +14,7 @@ const META = {
   youtube: { name: 'YouTube', Glyph: YouTubeGlyph, api: 'Google OAuth 2.0 + YouTube Data API v3', perms: ['openid, email, profile — identify your Google account', 'youtube.force-ssl — read comments on your videos & set moderation status'], req: 'Requires a Google account with a YouTube channel.', manage: 'https://myaccount.google.com/permissions' },
 }
 
-function AccountCard({ platform, acct, configured, onChange }) {
+function AccountCard({ platform, acct, configured, setupHints, onChange }) {
   const m = META[platform]
   const toast = useToast()
   const { refresh } = useAuth()
@@ -81,7 +81,7 @@ function AccountCard({ platform, acct, configured, onChange }) {
             <ul className="mt-1.5 space-y-1 text-xs text-mist-400">{m.perms.map((p) => <li key={p} className="flex gap-2"><ShieldCheck size={13} className="mt-px shrink-0 text-accent-cyan" />{p}</li>)}</ul>
             <p className="mt-2 text-xs text-mist-500">{m.req}</p>
           </div>
-          {!configured && <div className="rounded-xl border border-warn/25 bg-warn/[0.06] px-3 py-2 text-xs text-warn">Not configured on this server yet. Add the developer credentials to <code>backend/.env</code> — see README.</div>}
+          {!configured && <div className="rounded-xl border border-warn/25 bg-warn/[0.06] px-3 py-2 text-xs text-warn">{setupHints ? <>Not configured on this server yet. Add the developer credentials to <code>backend/.env</code> (see README).</> : <>Connecting {m.name} is not available yet. Please check back soon.</>}</div>}
           <ErrorNote>{err}</ErrorNote>
           <button className="btn-primary" onClick={connect} disabled={!!busy || !configured}>{busy === 'connect' ? <Spinner /> : <m.Glyph size={16} />} Connect {m.name}</button>
         </div>
@@ -114,8 +114,8 @@ export default function Accounts() {
     <div className="stagger">
       <PageHeader eyebrow="Configure" title="Connected Accounts" subtitle="Link Instagram and YouTube with their official sign-in. Once connected, MODGUARD checks your latest posts for new comments and analyses them automatically every few minutes, even while this website is closed." />
       <div className="grid gap-4 lg:grid-cols-2">
-        <AccountCard platform="instagram" acct={by.instagram} configured={d.configured.instagram} onChange={load} />
-        <AccountCard platform="youtube" acct={by.youtube} configured={d.configured.youtube} onChange={load} />
+        <AccountCard platform="instagram" acct={by.instagram} configured={d.configured.instagram} setupHints={d.setup_hints} onChange={load} />
+        <AccountCard platform="youtube" acct={by.youtube} configured={d.configured.youtube} setupHints={d.setup_hints} onChange={load} />
       </div>
       <Card className="mt-4" title="How MODGUARD handles your accounts">
         <ul className="grid gap-3 text-sm text-mist-300 sm:grid-cols-2 [&>li]:flex [&>li]:gap-2.5">

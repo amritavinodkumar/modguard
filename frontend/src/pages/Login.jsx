@@ -123,14 +123,14 @@ export default function Login({ initialTab = 'login' }) {
           {tab !== 'forgot' && (
             <>
               <div className="mt-7 grid grid-cols-2 gap-3">
-                <button type="button" onClick={() => oauth('instagram')} disabled={!!busy} className="btn-secondary py-2.5 hover:text-accent-pink" title={oauthCfg.instagram ? 'Sign in with Instagram (Business/Creator accounts)' : 'Instagram OAuth not configured on the server yet'}>
+                <button type="button" onClick={() => oauth('instagram')} disabled={!!busy} className="btn-secondary py-2.5 hover:text-accent-pink" title={oauthCfg.instagram ? 'Sign in with Instagram (Business/Creator accounts)' : 'Instagram sign-in is not available yet'}>
                   {busy === 'instagram' ? <Spinner /> : <InstagramGlyph />} Instagram
                 </button>
-                <button type="button" onClick={() => oauth('youtube')} disabled={!!busy} className="btn-secondary py-2.5 hover:text-bad" title={oauthCfg.youtube ? 'Sign in with Google / YouTube' : 'Google OAuth not configured on the server yet'}>
+                <button type="button" onClick={() => oauth('youtube')} disabled={!!busy} className="btn-secondary py-2.5 hover:text-bad" title={oauthCfg.youtube ? 'Sign in with Google / YouTube' : 'YouTube sign-in is not available yet'}>
                   {busy === 'youtube' ? <Spinner /> : <YouTubeGlyph />} YouTube
                 </button>
               </div>
-              {(!oauthCfg.instagram || !oauthCfg.youtube) && (
+              {oauthCfg.setup_hints && (!oauthCfg.instagram || !oauthCfg.youtube) && (
                 <p className="mt-2 text-[11px] text-mist-500">
                   {[!oauthCfg.instagram && 'Instagram', !oauthCfg.youtube && 'YouTube'].filter(Boolean).join(' and ')} sign-in needs developer credentials on the server (see README).
                 </p>

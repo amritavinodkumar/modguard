@@ -62,3 +62,5 @@ export function timeAgo(d) {
   if (s < 86400) return `${Math.floor(s / 3600)}h ago`
   return `${Math.floor(s / 86400)}d ago`
 }
+
+export const PLATFORM_NAME = { youtube: 'YouTube', instagram: 'Instagram' }

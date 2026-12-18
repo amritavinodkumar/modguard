@@ -32,7 +32,7 @@ export default function Preferences() {
   }
 
   return (
-    <div className="stagger max-w-4xl">
+    <div className={`stagger max-w-4xl ${dirty ? 'pb-24' : ''}`}>
       <PageHeader eyebrow="Configure" title="Creator Preferences" subtitle="Tune how MODGUARD evaluates comments for your community. Applied to every analysis."
         actions={<><label className="flex cursor-pointer items-center gap-2 text-xs text-mist-400"><input type="checkbox" className="accent-accent-lavender" checked={reanalyse} onChange={(e) => setReanalyse(e.target.checked)} />Re-evaluate existing comments</label><button className="btn-primary" onClick={save} disabled={busy || !dirty}>{busy ? <Spinner /> : <Save size={15} />} Save changes</button></>} />
       <ErrorNote>{err}</ErrorNote>
@@ -99,6 +99,14 @@ export default function Preferences() {
           </div>
         </Card>
       </div>
+      {dirty && (
+        <div className="fade-in fixed inset-x-0 bottom-4 z-30 flex justify-center px-4 lg:pl-64">
+          <div className="card flex w-full max-w-xl items-center justify-between gap-3 px-4 py-3 shadow-card">
+            <p className="text-sm text-mist-200">You have unsaved changes.</p>
+            <button className="btn-primary btn-sm" onClick={save} disabled={busy}>{busy ? <Spinner /> : <Save size={14} />} Save changes</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

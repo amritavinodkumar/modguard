@@ -45,7 +45,8 @@ def _perr(e: PlatformError):
 def list_accounts(user=Depends(get_current_user), db: Session = Depends(get_db)):
     accts = db.scalars(select(models.ConnectedAccount).where(models.ConnectedAccount.user_id == user.id)).all()
     return {"accounts": [acct_out(a) for a in accts],
-            "configured": {"instagram": settings.instagram_configured, "youtube": settings.youtube_configured}}
+            "configured": {"instagram": settings.instagram_configured, "youtube": settings.youtube_configured},
+            "setup_hints": settings.is_dev}
 
 
 @router.delete("/{platform}")

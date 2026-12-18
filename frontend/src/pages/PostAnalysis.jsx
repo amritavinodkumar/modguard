@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Download, Link2, ListChecks, RefreshCw, Sparkles, Wand2, ExternalLink } from 'lucide-react'
+import { Download, Link2, ListChecks, RefreshCw, Sparkles, Wand2, ExternalLink, ImageOff } from 'lucide-react'
 import { Card, CategoryBadge, ConfidenceBar, Empty, ErrorNote, Loading, PageHeader, PlatformBadge, SentimentBadge, SeverityBadge, Spinner } from '../components/ui'
 import CommentCard from '../components/CommentCard'
 import ActionConfirm from '../components/ActionConfirm'
@@ -75,7 +75,7 @@ function FetchPanel({ onFetched }) {
                 <ul className="grid max-h-[340px] gap-3 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-3">
                   {media.items.map((m) => (
                     <li key={m.id} className="group panel flex items-center gap-3 p-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent-lavender/30 hover:bg-white/[0.05]">
-                      {m.thumbnail ? <img src={m.thumbnail} alt="" className="h-12 w-20 shrink-0 rounded-lg object-cover ring-1 ring-white/10 transition-transform duration-300 group-hover:scale-105" /> : <div className="h-12 w-20 shrink-0 rounded-lg bg-white/[0.05]" />}
+                      {m.thumbnail ? <img src={m.thumbnail} alt="" className="h-12 w-20 shrink-0 rounded-lg object-cover ring-1 ring-white/10 transition-transform duration-300 group-hover:scale-105" /> : <div className="grid h-12 w-20 shrink-0 place-items-center rounded-lg bg-white/[0.05] text-mist-500 ring-1 ring-white/10"><ImageOff size={16} /></div>}
                       <p className="min-w-0 flex-1 text-sm leading-snug text-mist-200 [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical] overflow-hidden">{m.title}</p>
                       <button className="btn-secondary btn-sm shrink-0" disabled={!!busy} onClick={() => fetchComments(m.id)}>{busy === m.id ? <Spinner size={13} /> : 'Analyse'}</button>
                     </li>

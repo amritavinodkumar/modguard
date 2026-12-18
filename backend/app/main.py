@@ -113,7 +113,7 @@ def public_info():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "analysis_engine": engine_status(),
+    return {"status": "ok", "analysis_engine": engine_status(), "setup_hints": settings.is_dev,
             "integrations": {"instagram": settings.instagram_configured, "youtube": settings.youtube_configured,
                              "n8n": bool(settings.n8n_webhook_url), "gemini": bool(settings.gemini_api_key)}}
 

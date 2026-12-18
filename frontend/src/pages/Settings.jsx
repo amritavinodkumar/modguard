@@ -6,11 +6,14 @@ import { useToast } from '../components/Toast'
 import { api } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 
-const Row = ({ ok, label, detail }) => (
+const Row = ({ ok, label, detail, setup, showSetup }) => (
   <li className="flex items-start gap-3 py-3">
     {ok ? <CheckCircle2 size={17} className="mt-0.5 text-good" /> : <CircleDashed size={17} className="mt-0.5 text-mist-500" />}
-    <div className="flex-1"><p className="text-sm font-medium">{label}</p><p className="text-xs text-mist-400">{detail}</p></div>
-    <span className={`text-xs ${ok ? 'text-good' : 'text-mist-500'}`}>{ok ? 'Configured' : 'Not configured'}</span>
+    <div className="flex-1">
+      <p className="text-sm font-medium">{label}</p><p className="text-xs text-mist-400">{detail}</p>
+      {showSetup && setup && <p className="mt-0.5 font-mono text-[11px] text-mist-500">{setup}</p>}
+    </div>
+    <span className={`text-xs ${ok ? 'text-good' : 'text-mist-500'}`}>{ok ? 'Active' : 'Not set up'}</span>
   </li>
 )
 
@@ -67,7 +70,7 @@ export default function SettingsPage() {
           <div className="mt-3"><ErrorNote>{err}</ErrorNote></div>
           <button className="btn-secondary mt-3" onClick={savePw} disabled={busy === 'pw'}>{busy === 'pw' && <Spinner />} {user.has_password ? 'Update password' : 'Add password'}</button>
         </Card>
-        <Card title="Integrations & AI engine" subtitle="Server-side configuration (backend/.env). Keys are never exposed to the browser.">
+        <Card title="Integrations & AI engine" subtitle={health?.setup_hints ? 'Server-side configuration (backend/.env). Keys are never sent to the browser.' : 'What powers your analysis and platform connections.'}>
           <p className="mb-2 text-sm">Active analysis engine: <span className="font-semibold text-gradient">{engine === 'demo' ? 'Built-in rules (add a Gemini key for AI analysis)' : engine === 'gemini' ? 'Gemini AI' : engine === 'n8n' ? 'n8n workflow → Gemini' : '…'}</span></p>
           {ai && engine !== 'demo' && (
             <div className="mb-3 space-y-1 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-xs text-mist-300">
@@ -78,10 +81,10 @@ export default function SettingsPage() {
             </div>
           )}
           <ul className="divide-y divide-white/[0.05]">
-            <Row ok={i.gemini} label="Gemini API" detail="GEMINI_API_KEY — LLM classification with structured JSON output. Falls back to the built-in rule-based analyzer if Gemini fails." />
-            <Row ok={i.n8n} label="n8n workflow" detail="N8N_WEBHOOK_URL — routes comment batches through the n8n workflow (n8n/modguard_workflow.json)." />
-            <Row ok={i.instagram} label="Instagram (Meta) OAuth" detail="META_APP_ID / META_APP_SECRET / INSTAGRAM_CONFIG_ID + HTTPS redirect — Instagram API with Unified Login." />
-            <Row ok={i.youtube} label="Google OAuth / YouTube Data API" detail="GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET — YouTube Data API v3." />
+            <Row ok={i.gemini} showSetup={health?.setup_hints} label="Gemini AI" detail="Reads each comment for meaning, sarcasm and context. If it is unavailable, the built-in rules step in until it is back." setup="GEMINI_API_KEY" />
+            {(i.n8n || health?.setup_hints) && <Row ok={i.n8n} showSetup={health?.setup_hints} label="n8n workflow (optional)" detail="Routes comment batches through your own n8n workflow before Gemini. Not needed for normal use." setup="N8N_WEBHOOK_URL · n8n/modguard_workflow.json" />}
+            <Row ok={i.instagram} showSetup={health?.setup_hints} label="Instagram" detail="Official Instagram API with Meta sign-in." setup="META_APP_ID · META_APP_SECRET · INSTAGRAM_CONFIG_ID · HTTPS INSTAGRAM_REDIRECT_URI" />
+            <Row ok={i.youtube} showSetup={health?.setup_hints} label="YouTube" detail="Official YouTube Data API v3 with Google sign-in." setup="GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET" />
           </ul>
         </Card>
         <Card title="Danger zone" className="border-bad/20">

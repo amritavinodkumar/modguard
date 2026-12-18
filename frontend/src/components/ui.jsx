@@ -138,7 +138,7 @@ export function Toggle({ checked, onChange, label, description }) {
       </span>
       <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)}
         className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition-all duration-300 ${checked ? 'border-white/20 bg-gradient-to-r from-accent-cyan/55 via-accent-lavender/55 to-accent-pink/55 shadow-[0_0_16px_-4px_rgba(196,181,253,0.7)]' : 'border-white/10 bg-white/[0.06]'}`}>
-        <span className={`absolute top-0.5 h-[18px] w-[18px] rounded-full bg-[#ffffff] shadow-md transition-transform duration-300 ${checked ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
+        <span className={`absolute left-0 top-0.5 h-[18px] w-[18px] rounded-full bg-[#ffffff] shadow-md transition-transform duration-300 ${checked ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
       </button>
     </label>
   )

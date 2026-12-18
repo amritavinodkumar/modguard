@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import Layout from './components/Layout'
@@ -24,7 +25,17 @@ function Protected({ children }) {
   return children
 }
 
+const TITLES = {
+  '/login': 'Sign in', '/register': 'Create account', '/forgot-password': 'Reset password', '/reset-password': 'Reset password',
+  '/dashboard': 'Overview', '/analysis': 'Post Analysis', '/moderation': 'Moderation Centre', '/intelligence': 'Harassment Intelligence',
+  '/health': 'Community Health', '/history': 'Moderation History', '/preferences': 'Creator Preferences',
+  '/accounts': 'Connected Accounts', '/settings': 'Settings', '/privacy': 'Privacy Policy', '/terms': 'Terms of Service',
+  '/data-deletion': 'Data Deletion',
+}
+
 export default function App() {
+  const { pathname } = useLocation()
+  useEffect(() => { document.title = TITLES[pathname] ? `${TITLES[pathname]} · MODGUARD` : 'MODGUARD' }, [pathname])
   return (
     <Routes>
       <Route path="/login" element={<Login />} />

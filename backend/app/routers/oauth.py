@@ -32,7 +32,8 @@ def _configured(platform: str) -> bool:
 
 @router.get("/config")
 def config():
-    return {"instagram": settings.instagram_configured, "youtube": settings.youtube_configured}
+    return {"instagram": settings.instagram_configured, "youtube": settings.youtube_configured,
+            "setup_hints": settings.is_dev}
 
 
 @router.get("/{platform}/start")
@@ -41,7 +42,8 @@ def start(platform: str, purpose: str = Query("login", pattern="^(login|connect)
     if platform not in ("instagram", "youtube"):
         raise HTTPException(404, "Unknown platform")
     if not _configured(platform):
-        raise HTTPException(503, SETUP_HINT[platform])
+        raise HTTPException(503, SETUP_HINT[platform] if settings.is_dev
+                            else f"{platform.title() if platform != 'youtube' else 'YouTube'} sign-in is not available yet.")
     user_id = None
     if purpose == "connect":
         from ..security import get_current_user
