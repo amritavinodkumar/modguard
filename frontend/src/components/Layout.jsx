@@ -86,7 +86,14 @@ const REDUCED = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').ma
 // Moves a soft light inside whichever card the pointer is over (CSS vars --mx/--my, used by .card).
 function useSpotlight() {
   const last = useRef(null)
-  return useCallback((e) => {
+  const pending = useRef(null)
+  // at most one update per frame (pointermove fires far more often than the screen refreshes)
+  return useCallback((ev) => {
+    const first = !pending.current
+    pending.current = { target: ev.target, clientX: ev.clientX, clientY: ev.clientY, pointerType: ev.pointerType }
+    if (first) requestAnimationFrame(() => { const e = pending.current; pending.current = null; apply(e) })
+  }, [])
+  function apply(e) {
     const card = e.target.closest?.('.card')
     if (last.current && last.current !== card) for (const k of ['--mx', '--my', '--rx', '--ry']) last.current.style.removeProperty(k)
     last.current = card
@@ -99,7 +106,7 @@ function useSpotlight() {
       card.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * 10}deg`)
       card.style.setProperty('--rx', `${(0.5 - (e.clientY - r.top) / r.height) * 10}deg`)
     }
-  }, [])
+  }
 }
 
 function Shell() {

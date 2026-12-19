@@ -6,7 +6,7 @@
   --cyan: 103 232 249; --lavender: 196 181 253; --pink: 249 168 212;
   --tint-cyan: 165 243 252; --tint-lav: 221 214 254; --tint-pink: 251 207 232; --tint-rose: 254 205 211;
   --good: 94 234 212; --warn: 252 211 77; --bad: 253 164 175; --orange: 253 186 116; --rose: 251 113 133; --danger: 244 63 94;
-  --card-a: rgba(22,21,32,0.84); --card-b: rgba(12,11,19,0.86);
+  --card-a: rgba(22,21,32,0.9); --card-b: rgba(12,11,19,0.92);
   --shadow-card: inset 0 1px 0 0 rgba(255,255,255,0.06), 0 1px 2px rgba(0,0,0,0.6), 0 18px 40px -20px rgba(0,0,0,0.9);
   --shadow-soft: inset 0 1px 0 0 rgba(255,255,255,0.06), 0 1px 2px rgba(0,0,0,0.5);
   --gradient-text: linear-gradient(100deg, #67e8f9, #c4b5fd 45%, #f9a8d4);
@@ -50,7 +50,7 @@ html.theme-switching, html.theme-switching * { transition: background-color .35s
 @layer components {
   /* ---------- surfaces: dark glass with a cursor-following spotlight (--mx/--my set in Layout) ---------- */
   .card {
-    @apply relative min-w-0 rounded-2xl border border-white/[0.07] shadow-card backdrop-blur-xl transition-[border-color,box-shadow,transform] duration-300;
+    @apply relative min-w-0 rounded-2xl border border-white/[0.07] shadow-card transition-[border-color,box-shadow,transform] duration-300;
     background:
       radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), rgba(196,181,253,0.10), rgba(103,232,249,0.04) 35%, transparent 60%),
       linear-gradient(180deg, var(--card-a), var(--card-b));
@@ -191,6 +191,11 @@ a:hover > .lucide-arrow-right, button:hover > .lucide-arrow-right, a:hover > .lu
 .eclipse-app .planet-bottom { top: calc(100% - 110px); }
 .eclipse-app .eclipse-flare { top: calc(var(--top-edge) + 14vh); height: 34vh; width: 60vw; opacity: calc(var(--glow) * .8); }
 @media (min-width: 1024px) { .eclipse-app { --cx: calc(50% + 128px); } }
+/* keep the signed-in pages light on the GPU: no endless glow animation, no animated blur, title gradient stays still */
+.eclipse-app .eclipse-flare { animation: flare-in 1.2s ease-out both; filter: none; }
+.eclipse-app .eclipse-grain { display: none; }
+.eclipse-app .planet-top, .eclipse-app .planet-bottom { animation-duration: .9s; }
+.h-page .text-gradient { animation: none; }
 .eclipse-grain { position: absolute; inset: 0; opacity: .5;
   background-image: linear-gradient(rgb(var(--white) / 0.025) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--white) / 0.025) 1px, transparent 1px);
   background-size: 56px 56px; mask-image: radial-gradient(ellipse at 50% 40%, black 10%, transparent 70%); }
