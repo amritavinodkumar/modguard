@@ -18,13 +18,20 @@ export function RevealText({ text, delay = 0, step = 0.07, className = '', wordC
   )
 }
 
+// Page title like the sign-in headline: words fade in one by one, the last word glows in the brand gradient.
+function GradientTitle({ text }) {
+  const words = text.split(' ')
+  const last = words.pop()
+  return <>{words.length > 0 && <RevealText text={words.join(' ') + ' '} />}<RevealText text={last} delay={words.length * 0.07} wordClassName="text-gradient font-normal" /></>
+}
+
 export function PageHeader({ eyebrow, title, subtitle, actions }) {
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+    <div data-page-header className="mb-16 flex flex-wrap items-end justify-between gap-4 pt-2">
       <div className="min-w-0">
-        {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
-        <h1 className="h-page">{typeof title === 'string' ? <RevealText text={title} /> : title}</h1>
-        {subtitle && <p className="mt-1.5 max-w-2xl text-sm text-mist-400">{subtitle}</p>}
+        {eyebrow && <p className="eyebrow fade-in mb-3 flex items-center gap-2"><span className="h-px w-6 bg-gradient-to-r from-accent-pink to-accent-lavender" />{eyebrow}</p>}
+        <h1 className="h-page">{typeof title === 'string' ? <GradientTitle text={title} /> : title}</h1>
+        {subtitle && <p className="fade-in mt-2.5 max-w-2xl text-[15px] leading-relaxed text-mist-300 [animation-delay:.35s]">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

@@ -63,13 +63,14 @@ html.theme-switching, html.theme-switching * { transition: background-color .35s
 
   /* ---------- buttons: pills ---------- */
   .btn { @apply relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-all duration-200 ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 focus-visible:ring-2 focus-visible:ring-accent-lavender/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900; }
-  /* cyan -> lavender -> pink at ~55% opacity; the gradient drifts on hover */
+  /* dark pill with a pink -> lavender -> blue border and glow, like the sign-in button */
   .btn-primary {
-    @apply btn border border-white/20 font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_24px_-10px_rgba(196,181,253,0.7)] hover:-translate-y-0.5 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_12px_32px_-10px_rgba(249,168,212,0.65)];
-    background-image: linear-gradient(110deg, rgba(103,232,249,0.55), rgba(196,181,253,0.55) 35%, rgba(249,168,212,0.55) 65%, rgba(103,232,249,0.55));
-    background-size: 200% 100%; text-shadow: var(--btn-text-shadow);
+    @apply btn border border-transparent font-semibold text-mist-100 hover:-translate-y-0.5;
+    background: linear-gradient(rgb(var(--ink-950) / .85), rgb(var(--ink-950) / .85)) padding-box,
+                linear-gradient(110deg, rgb(var(--rim-top-hi)), rgb(var(--rim-top)) 35%, rgb(var(--lavender)) 60%, rgb(var(--rim-bottom))) border-box;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 10px 30px -12px rgb(var(--rim-top) / 0.6);
   }
-  .btn-primary:hover { animation: sheen 3s linear infinite; }
+  .btn-primary:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 14px 36px -10px rgb(var(--rim-top) / 0.7), 0 0 22px -6px rgb(var(--rim-bottom) / 0.6); }
   .btn-secondary { @apply btn border border-white/10 bg-white/[0.05] text-mist-100 backdrop-blur hover:-translate-y-0.5 hover:border-accent-lavender/40 hover:bg-accent-lavender/[0.08]; }
   .btn-ghost { @apply btn text-mist-300 hover:bg-white/[0.06] hover:text-mist-100; }
   .btn-danger { @apply btn border border-bad/40 bg-danger/50 font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_8px_24px_-10px_rgba(244,63,94,0.7)] hover:-translate-y-0.5 hover:bg-danger/60; }
@@ -80,7 +81,7 @@ html.theme-switching, html.theme-switching * { transition: background-color .35s
   .label { @apply mb-1.5 block text-xs font-medium text-mist-300; }
 
   /* ---------- type ---------- */
-  .h-page { @apply text-[26px] font-semibold tracking-tight text-mist-100; }
+  .h-page { @apply text-[30px] font-light leading-tight tracking-tight text-mist-100 sm:text-[38px]; }
 
   /* featured glass card (the bright box between the planets) */
   .card-hero {
@@ -168,7 +169,7 @@ a:hover > .lucide-arrow-right, button:hover > .lucide-arrow-right, a:hover > .lu
 /* inside the app: no sharp rim lines near content, only a soft haze from behind the top bar and the bottom edge */
 .eclipse-soft .planet-top { box-shadow: 0 50px 170px -30px rgb(var(--rim-top) / .32), 0 20px 90px -20px rgb(168 85 247 / .28); }
 .eclipse-soft .planet-bottom { box-shadow: 0 -40px 170px -30px rgb(var(--rim-bottom) / .35); }
-.planet { position: absolute; left: 50%; width: max(1500px, 165vw); aspect-ratio: 1; border-radius: 50%; background: var(--planet); }
+.planet { position: absolute; left: var(--cx, 50%); width: max(1500px, 165vw); aspect-ratio: 1; border-radius: 50%; background: var(--planet); }
 .planet-top { bottom: calc(100vh - var(--top-edge)); transform: translateX(-50%);
   box-shadow: inset 0 -2px 0 rgb(var(--rim-top-hi) / calc(.75 * var(--glow))), inset 0 -42px 70px -26px rgb(var(--rim-top) / calc(.95 * var(--glow))),
               inset 0 -90px 130px -70px rgb(168 85 247 / calc(.55 * var(--glow))), 0 30px 120px -10px rgb(var(--rim-top) / calc(.4 * var(--glow)));
@@ -177,11 +178,19 @@ a:hover > .lucide-arrow-right, button:hover > .lucide-arrow-right, a:hover > .lu
   box-shadow: inset 0 2px 0 rgb(var(--rim-bottom-hi) / calc(.8 * var(--glow))), inset 0 42px 70px -26px rgb(var(--rim-bottom) / calc(.95 * var(--glow))),
               inset 0 120px 160px -80px rgb(59 130 246 / calc(.45 * var(--glow))), 0 -30px 120px -10px rgb(var(--rim-bottom) / calc(.45 * var(--glow)));
   animation: planet-up 1.6s cubic-bezier(.2,.7,.2,1) .1s both; }
-.eclipse-flare { position: absolute; left: 50%; top: calc((var(--top-edge) + var(--bottom-edge)) / 2); width: 70vw; height: 30vh;
+.eclipse-flare { position: absolute; left: var(--cx, 50%); top: calc((var(--top-edge) + var(--bottom-edge)) / 2); width: 70vw; height: 30vh;
   transform: translate(-50%, -50%); border-radius: 50%; filter: blur(30px); opacity: var(--glow);
   background: radial-gradient(ellipse at center, rgb(var(--flare) / .45), rgb(168 85 247 / .18) 40%, transparent 70%);
   animation: flare-in 1.8s ease-out .5s both, breathe 7s ease-in-out 2.3s infinite; }
 .eclipse-soft .eclipse-flare { display: none; }
+/* signed-in pages: same look as the sign-in page. The container covers the whole page (not the window), so the
+   top rim stays under the page title and scrolls away; the blue planet rises at the end of the page. */
+.eclipse-app { position: absolute; --top-edge: 250px; --glow: .85; min-height: 100vh; }
+.eclipse-app .planet { width: max(3200px, 260vw); aspect-ratio: auto; height: 760px; } /* wide, flat arcs that stay clear of text */
+.eclipse-app .planet-top { bottom: auto; top: calc(var(--top-edge) - 760px); transition: top .6s cubic-bezier(.2,.7,.2,1); }
+.eclipse-app .planet-bottom { top: calc(100% - 110px); }
+.eclipse-app .eclipse-flare { top: calc(var(--top-edge) + 14vh); height: 34vh; width: 60vw; opacity: calc(var(--glow) * .8); }
+@media (min-width: 1024px) { .eclipse-app { --cx: calc(50% + 128px); } }
 .eclipse-grain { position: absolute; inset: 0; opacity: .5;
   background-image: linear-gradient(rgb(var(--white) / 0.025) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--white) / 0.025) 1px, transparent 1px);
   background-size: 56px 56px; mask-image: radial-gradient(ellipse at 50% 40%, black 10%, transparent 70%); }

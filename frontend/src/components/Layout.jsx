@@ -112,6 +112,24 @@ function Shell() {
   const initials = (user?.name || 'U').split(' ').map((s) => s[0]).join('').slice(0, 2).toUpperCase()
   useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname])
 
+  // Put the pink rim of the top planet just under the page title (between the title and the first card).
+  const eclipse = useRef(null)
+  const root = useRef(null)
+  useEffect(() => {
+    const place = () => {
+      const head = root.current?.querySelector('main [data-page-header]')
+      if (!head || !eclipse.current) return
+      const top = head.getBoundingClientRect().bottom - root.current.getBoundingClientRect().top
+      eclipse.current.style.setProperty('--top-edge', `${Math.round(top + 44)}px`)
+    }
+    place()
+    const ro = new ResizeObserver(place)
+    const head = root.current?.querySelector('main [data-page-header]')
+    if (head) ro.observe(head)
+    window.addEventListener('resize', place)
+    return () => { ro.disconnect(); window.removeEventListener('resize', place) }
+  }, [loc.pathname, platform])
+
   const sidebar = (
     <nav className="flex h-full flex-col">
       <div className="flex h-[68px] items-center px-6"><Logo /></div>
@@ -152,9 +170,9 @@ function Shell() {
   )
 
   return (
-    <div className="relative min-h-screen" onPointerMove={spotlight}>
-      <Eclipse />
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-white/[0.06] bg-black/50 backdrop-blur-2xl lg:block">{sidebar}</aside>
+    <div ref={root} className="relative min-h-screen overflow-x-clip" onPointerMove={spotlight}>
+      <Eclipse app innerRef={eclipse} />
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-white/[0.06] bg-ink-950/40 backdrop-blur-2xl lg:block">{sidebar}</aside>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setOpen(false)} />
@@ -165,7 +183,7 @@ function Shell() {
         </div>
       )}
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-[68px] items-center gap-3 border-b border-white/[0.06] bg-ink-900/60 px-4 backdrop-blur-2xl sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-[68px] items-center gap-3 border-b border-white/[0.05] bg-ink-950/35 px-4 backdrop-blur-2xl sm:px-6 lg:px-8">
           <button className="rounded-full p-2 text-mist-300 hover:bg-white/10 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
           <div className="hidden sm:block lg:hidden"><Logo withText={false} /></div>
           <PlatformSwitch />
@@ -173,7 +191,7 @@ function Shell() {
           <LiveStatus />
           <ThemeToggle />
         </header>
-        <main key={`${loc.pathname}:${platform}`} className="page-in mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-8"><Outlet /></main>
+        <main key={`${loc.pathname}:${platform}`} className="page-in mx-auto max-w-[1400px] px-4 pb-40 pt-8 sm:px-6 lg:px-8"><Outlet /></main>
       </div>
     </div>
   )

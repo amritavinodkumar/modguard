@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
 
 // "Eclipse" backdrop: a dark planet with a pink rim above, a dark planet with a blue rim below and a soft flare
-// where they meet. `strong` is for the sign-in page; the app uses the faint version so content always stays clear.
+// where they meet. `strong` is the sign-in page; `app` is the signed-in pages (the top rim sits just under the
+// page title and scrolls with the page, see Layout); the default is a faint version for small pages.
 // The planets drift a little towards the mouse (off for reduced motion and touch screens).
-export default function Eclipse({ strong = false }) {
+export default function Eclipse({ strong = false, app = false, innerRef }) {
   const layer = useRef(null)
   useEffect(() => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !window.matchMedia?.('(pointer: fine)').matches) return
@@ -19,7 +20,7 @@ export default function Eclipse({ strong = false }) {
     return () => { window.removeEventListener('pointermove', onMove); cancelAnimationFrame(frame) }
   }, [])
   return (
-    <div className={`eclipse ${strong ? 'eclipse-strong' : 'eclipse-soft'}`} aria-hidden="true">
+    <div ref={innerRef} className={`eclipse ${strong ? 'eclipse-strong' : app ? 'eclipse-app' : 'eclipse-soft'}`} aria-hidden="true">
       <div ref={layer} className="absolute inset-0 will-change-transform">
         <div className="planet planet-top" />
         <div className="planet planet-bottom" />
