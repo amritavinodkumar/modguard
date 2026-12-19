@@ -7,6 +7,7 @@ import { ErrorNote, RevealText, Spinner, ThemeToggle } from '../components/ui'
 import { InstagramGlyph, YouTubeGlyph } from '../components/PlatformIcons'
 import { LegalLinks } from './Legal'
 import { api } from '../lib/api'
+import { APP_VERSION } from '../lib/version'
 import { useAuth } from '../context/AuthContext'
 
 const emailOk = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)
@@ -49,6 +50,7 @@ export default function Login({ initialTab = 'login' }) {
   const [info, setInfo] = useState(null)
   const [busy, setBusy] = useState('')
   const [showPw, setShowPw] = useState(false)
+  const [keep, setKeep] = useState(false)
   const [oauthCfg, setOauthCfg] = useState({ instagram: false, youtube: false })
   const { user, acceptSession } = useAuth()
   const nav = useNavigate()
@@ -85,7 +87,7 @@ export default function Login({ initialTab = 'login' }) {
     if (!validate()) return
     setBusy('form')
     try {
-      if (tab === 'login') acceptSession(await api('/auth/login', { method: 'POST', body: { identifier: form.email.trim(), password: form.password } }))
+      if (tab === 'login') await acceptSession(await api('/auth/login', { method: 'POST', body: { identifier: form.email.trim(), password: form.password } }), { keep, fresh: !keep })
       else if (tab === 'register') acceptSession(await api('/auth/register', { method: 'POST', body: { name: form.name, email: form.email, username: form.username.trim() || null, password: form.password } }))
       else setInfo(await api('/auth/forgot-password', { method: 'POST', body: { email: form.email.trim() } }))
     } catch (e) { setServerError(e.message) } finally { setBusy('') }
@@ -95,6 +97,7 @@ export default function Login({ initialTab = 'login' }) {
     setServerError(''); setBusy(platform)
     try {
       const { authorize_url } = await api(`/oauth/${platform}/start?purpose=login`)
+      sessionStorage.setItem('modguard_keep', keep ? '1' : '0')
       window.location.assign(authorize_url)
     } catch (e) { setServerError(e.message); setBusy('') }
   }
@@ -159,7 +162,16 @@ export default function Login({ initialTab = 'login' }) {
                 right={<button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-mist-500 hover:text-mist-200" aria-label={showPw ? 'Hide password' : 'Show password'}>{showPw ? <EyeOff size={15} /> : <Eye size={15} />}</button>} />
             )}
             {tab === 'register' && <Field id="confirm" label="Confirm password" type={showPw ? 'text' : 'password'} icon={Lock} value={form.confirm} onChange={set('confirm')} error={errors.confirm} autoComplete="new-password" placeholder="Repeat password" />}
-            {tab === 'login' && <div className="flex justify-end"><button type="button" onClick={() => switchTab('forgot')} className="link text-xs">Forgot password?</button></div>}
+            {tab === 'login' && (
+              <div className="flex items-center justify-between gap-3">
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-mist-300" title="Without this, you start with a fresh, empty workspace every time you sign in">
+                  <input type="checkbox" className="h-3.5 w-3.5 accent-accent-lavender" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+                  Keep me signed in
+                </label>
+                <button type="button" onClick={() => switchTab('forgot')} className="link text-xs">Forgot password?</button>
+              </div>
+            )}
+            {tab === 'login' && <p className="-mt-2 text-[11px] text-mist-500">{keep ? 'Your analysis stays saved on this device.' : 'Each sign-in starts fresh: earlier analysis is cleared. Your connected accounts stay connected.'}</p>}
 
             <ErrorNote>{serverError}</ErrorNote>
             {info && (
@@ -190,6 +202,7 @@ export default function Login({ initialTab = 'login' }) {
         <footer className="mt-10 flex flex-col items-center gap-2 text-center">
           <p className="text-xs text-mist-500">Uses official Meta and Google APIs only. MODGUARD never asks for your Instagram password.</p>
           <LegalLinks className="justify-center" />
+          <p className="text-[10px] text-mist-500">Version {APP_VERSION}</p>
         </footer>
       </main>
     </div>

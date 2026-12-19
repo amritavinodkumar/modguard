@@ -33,8 +33,8 @@ export default function Dashboard() {
       {empty ? (
         <Card>
           {hasAccounts ? (
-            <Empty icon={Sparkles} title="Waiting for comments" action={<Link to="/analysis" className="btn-primary">Fetch comments from a post</Link>}>
-              MODGUARD checks your newest posts automatically every few minutes. You can also pick a specific post or video to analyse now.
+            <Empty icon={Sparkles} title="Nothing analysed yet" action={<Link to="/analysis" className="btn-cta">Choose a post to analyse <span className="cta-chip"><ArrowRight size={15} /></span></Link>}>
+              Pick a post or video in Post Analysis and press Analyse. MODGUARD then keeps that post up to date and shows the results here.
             </Empty>
           ) : (
             <Empty icon={Link2} title="Connect your YouTube or Instagram" action={<Link to="/accounts" className="btn-primary"><Link2 size={15} /> Connect an account</Link>}>

@@ -88,7 +88,7 @@ function AccountCard({ platform, acct, configured, setupHints, onChange }) {
       )}
       <Modal open={confirm} onClose={() => setConfirm(false)} title={`Disconnect ${m.name}?`}
         footer={<><button className="btn-ghost" onClick={() => setConfirm(false)}>Cancel</button><button className="btn-danger" onClick={disconnect} disabled={!!busy}>{busy === 'disc' && <Spinner />}Disconnect</button></>}>
-        <p className="text-sm text-mist-300">MODGUARD will delete its stored access token{platform === 'youtube' ? ' and revoke Google access' : ''}. Previously fetched comments and history stay in your workspace.</p>
+        <p className="text-sm text-mist-300">MODGUARD will delete its stored access token{platform === 'youtube' ? ' and revoke Google access' : ''}. All of its {m.name} comments, analysed posts and moderation history are also deleted from MODGUARD, so its numbers go back to 0. Nothing is changed on {m.name} itself.</p>
         <a href={m.manage} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex items-center gap-1 text-xs link">Also manage app access on {m.name} <ExternalLink size={12} /></a>
       </Modal>
     </Card>
@@ -112,7 +112,7 @@ export default function Accounts() {
   const by = Object.fromEntries(d.accounts.map((a) => [a.platform, a]))
   return (
     <div className="stagger">
-      <PageHeader eyebrow="Configure" title="Connected Accounts" subtitle="Link Instagram and YouTube with their official sign-in. Once connected, MODGUARD checks your latest posts for new comments and analyses them automatically every few minutes, even while this website is closed." />
+      <PageHeader eyebrow="Configure" title="Connected Accounts" subtitle="Link Instagram and YouTube with their official sign-in. Nothing is analysed until you choose a post in Post Analysis; after that, MODGUARD keeps the posts you chose up to date every few minutes." />
       <div className="grid gap-4 lg:grid-cols-2">
         <AccountCard platform="instagram" acct={by.instagram} configured={d.configured.instagram} setupHints={d.setup_hints} onChange={load} />
         <AccountCard platform="youtube" acct={by.youtube} configured={d.configured.youtube} setupHints={d.setup_hints} onChange={load} />

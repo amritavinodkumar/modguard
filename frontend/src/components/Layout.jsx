@@ -12,6 +12,7 @@ import { usePlatform } from '../context/PlatformContext'
 import { InstagramGlyph, YouTubeGlyph } from './PlatformIcons'
 import { SyncProvider, useSync } from '../context/SyncContext'
 import { timeAgo } from '../lib/format'
+import { APP_VERSION } from '../lib/version'
 
 const NAV = [
   { section: 'Monitor', items: [
@@ -145,6 +146,7 @@ function Shell() {
           </div>
           <button onClick={() => { logout(); nav('/login') }} className="rounded-full p-2 text-mist-400 transition hover:bg-white/10 hover:text-mist-100" title="Sign out" aria-label="Sign out"><LogOut size={16} /></button>
         </div>
+        <p className="px-2 pt-1 text-[10px] text-mist-500">Version {APP_VERSION}</p>
       </div>
     </nav>
   )

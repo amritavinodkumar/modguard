@@ -19,7 +19,12 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('modguard:unauthorized', onUnauth)
   }, [])
 
-  const acceptSession = (s) => { setToken(s.access_token); setUser(s.user) }
+  // fresh: a new sign-in without "Keep me signed in" starts with a clean workspace (accounts stay connected)
+  const acceptSession = async (s, { keep = true, fresh = false } = {}) => {
+    setToken(s.access_token, keep)
+    if (fresh) await api('/accounts/reset', { method: 'POST' }).catch(() => {})
+    setUser(s.user)
+  }
   const logout = () => { setToken(null); setUser(null) }
 
   return <AuthCtx.Provider value={{ user, setUser, loading, acceptSession, logout, refresh }}>{children}</AuthCtx.Provider>

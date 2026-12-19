@@ -58,6 +58,18 @@ def analyze_comments(db: Session, user: models.User, comments: list[models.Comme
     return {"analyzed": len(comments), "engine": engine, "warnings": warnings}
 
 
+def clear_data(db: Session, user: models.User, platform: str | None = None) -> dict:
+    """Delete this user's analysed posts, comments and moderation history (for one platform, or all).
+    Connected accounts and preferences are kept. Nothing is changed on Instagram or YouTube."""
+    from sqlalchemy import delete
+    srcs = [platform] if platform in LIVE_SOURCES else list(LIVE_SOURCES)
+    counts = {}
+    for name, m in (("actions", models.ModerationAction), ("comments", models.Comment), ("posts", models.Post)):
+        counts[name] = db.execute(delete(m).where(m.user_id == user.id, m.source.in_(srcs))).rowcount or 0
+    db.commit()
+    return counts
+
+
 REMOVE_ACTIONS = {"hide", "reject", "delete"}
 
 

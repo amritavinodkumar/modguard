@@ -83,6 +83,9 @@ def connect_youtube(email, monkeypatch):
         db.add(models.ConnectedAccount(user_id=uid, platform="youtube", external_id="UC1", username="test",
                                        access_token_enc=encrypt("tok"),
                                        token_expires_at=datetime.utcnow() + timedelta(hours=1)))
+        # the creator picked this video for analysis (sync only follows posts that were chosen)
+        db.add(models.Post(user_id=uid, source="youtube", platform="youtube", external_id="vid1", title="Video one",
+                           url="https://youtu.be/vid1"))
         db.commit()
     return h, fake
 
@@ -213,7 +216,12 @@ def test_instagram_unified_login_connect_sync_and_moderate(monkeypatch):
     assert any(a["platform"] == "instagram" and a["username"] == "creator" for a in acct["accounts"])
 
     r = c.post("/api/accounts/sync", headers=h).json()
-    assert r["new"] == 6 and r["accounts"][0]["error"] is None
+    assert r["new"] == 0 and r["accounts"][0]["posts_checked"] == 0  # nothing is analysed until a post is chosen
+    r = c.post("/api/accounts/fetch-comments", headers=h, json={"platform": "instagram", "media_id": "m1"})
+    assert r.status_code == 200, r.text
+    assert c.get("/api/comments?limit=50", headers=h).json()["total"] == 6
+    r = c.post("/api/accounts/sync", headers=h).json()
+    assert r["new"] == 0 and r["accounts"][0]["posts_checked"] == 1 and r["accounts"][0]["error"] is None
     spam = [x["id"] for x in c.get("/api/comments?category=spam&limit=5", headers=h).json()["items"]]
     r = c.post("/api/moderation/actions", headers=h, json={"comment_ids": spam[:1], "action": "hide", "confirm": True}).json()
     assert r["succeeded"][0]["execution"] == "platform"
@@ -355,7 +363,7 @@ def test_sync_survives_network_error(monkeypatch):
     import httpx
     def boom(*a, **k):
         raise httpx.ConnectError("offline")
-    monkeypatch.setattr(fake, "channel", boom)
+    monkeypatch.setattr(fake, "comments", boom)
     r = c.post("/api/accounts/sync", headers=h)
     assert r.status_code == 200 and "Could not reach YouTube" in r.json()["accounts"][0]["error"]
 
@@ -483,3 +491,31 @@ def test_platform_scope_limits_every_view(monkeypatch):
     assert {p["platform"] for p in c.get("/api/posts?scope=instagram", headers=h).json()} == {"instagram"}
     assert c.get("/api/dashboard?scope=instagram", headers=h).json()["totals"]["comments"] == 1
     assert c.get("/api/moderation/history?scope=instagram", headers=h).json()["total"] == 0
+
+
+def test_disconnect_deletes_that_platforms_data_and_reset_starts_fresh(monkeypatch):
+    from app import models
+    from app.database import SessionLocal
+
+    h, _ = connect_youtube("wipe@example.com", monkeypatch)
+    c.post("/api/accounts/sync", headers=h)
+    uid = c.get("/api/auth/me", headers=h).json()["id"]
+    with SessionLocal() as db:  # an analysed Instagram post next to the YouTube one
+        p = models.Post(user_id=uid, source="instagram", platform="instagram", external_id="ig-w", title="IG")
+        db.add(p); db.flush()
+        db.add(models.Comment(user_id=uid, post_id=p.id, source="instagram", platform="instagram", external_id="igw1",
+                              text="hello", author_name="x", content_hash="wipe-ig-1", analyzed=True, status="pending"))
+        db.commit()
+    first = c.get("/api/comments?scope=youtube", headers=h).json()["items"][0]
+    c.post("/api/moderation/actions", headers=h, json={"comment_ids": [first["id"]], "action": "approve", "confirm": True})
+    assert c.get("/api/dashboard", headers=h).json()["totals"]["comments"] == 7
+
+    r = c.delete("/api/accounts/youtube", headers=h).json()
+    assert r["cleared"]["comments"] == 6 and r["cleared"]["actions"] == 1
+    assert c.get("/api/comments?scope=youtube", headers=h).json()["total"] == 0
+    assert c.get("/api/moderation/history", headers=h).json()["total"] == 0
+    assert c.get("/api/comments?scope=instagram", headers=h).json()["total"] == 1  # the other platform is untouched
+
+    assert c.post("/api/accounts/reset", headers=h).json()["cleared"]["comments"] == 1
+    assert c.get("/api/dashboard", headers=h).json()["totals"]["comments"] == 0
+    assert c.get("/api/posts", headers=h).json() == []

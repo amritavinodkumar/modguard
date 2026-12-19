@@ -11,7 +11,7 @@ from .. import models
 from ..config import get_settings
 from ..database import get_db
 from ..security import decrypt, get_current_user
-from ..services.core import account_token, analyze_comments, now, refresh_in_background
+from ..services.core import account_token, analyze_comments, clear_data, now, refresh_in_background
 from ..services.ingest import existing_hashes, get_or_create_post, parse_ts, store_comment
 from ..services.platforms import PlatformError, instagram, parse_youtube_id, youtube
 
@@ -61,9 +61,11 @@ def disconnect(platform: str, user=Depends(get_current_user), db: Session = Depe
                 pass
     db.delete(a)
     db.commit()
+    cleared = clear_data(db, user, platform)  # disconnecting removes that platform's comments, posts and history
     note = ("Instagram access removed from MODGUARD. To fully revoke it, remove MODGUARD in Instagram → Settings → Website permissions → Apps and websites (or in Meta Business Suite)."
             if platform == "instagram" else "Google access revoked and removed from MODGUARD.")
-    return {"message": note}
+    return {"message": note + f" Its data was deleted from MODGUARD ({cleared['comments']} comments, {cleared['posts']} posts).",
+            "cleared": cleared}
 
 
 @router.post("/{platform}/refresh")
@@ -171,7 +173,6 @@ def _post_id(db: Session, user, platform: str, meta: dict) -> int | None:
                                                   models.Post.external_id == meta["id"]))
 
 
-SYNC_RECENT_UPLOADS = 3   # newest posts/videos checked on every sync
 SYNC_MAX_POSTS = 6        # cap per account per sync (YouTube: ~1 quota unit per post)
 SYNC_COMMENTS_PER_POST = 100
 
@@ -181,7 +182,7 @@ _syncing: set[int] = set()  # user ids with a sync in progress (browser timer an
 
 
 def sync_user(db: Session, user: models.User, background: bool = False) -> dict:
-    """Pull the newest comments for recent posts on every connected account and analyse the new ones.
+    """Pull new comments for the posts the creator has analysed (on every connected account) and analyse them.
     Used by the dashboard timer (POST /sync) and by the server's background job."""
     with _sync_guard:
         if user.id in _syncing:
@@ -197,19 +198,14 @@ def sync_user(db: Session, user: models.User, background: bool = False) -> dict:
                 report.append(entry)
                 continue  # don't hammer the platform with a token we know is dead
             try:
-                tok = account_token(db, a)
-                if a.platform == "youtube":
-                    ch = youtube.channel(tok)
-                    recent = youtube.videos(tok, ch["uploads"])["items"][:SYNC_RECENT_UPLOADS] if ch and ch.get("uploads") else []
-                else:
-                    recent = instagram.media(tok, a.external_id, limit=SYNC_RECENT_UPLOADS)["items"]
+                # Only posts the creator chose and analysed are kept up to date; nothing else is fetched or analysed.
                 tracked = db.scalars(select(models.Post).where(models.Post.user_id == user.id, models.Post.source == a.platform)
                                      .order_by(models.Post.created_at.desc()).limit(SYNC_MAX_POSTS)).all()
-                metas, seen = [], set()
-                for m in recent + [{"id": p.external_id, "title": p.title, "url": p.url, "thumbnail": p.thumbnail} for p in tracked]:
-                    if m["id"] not in seen and len(metas) < SYNC_MAX_POSTS:
-                        seen.add(m["id"])
-                        metas.append(m)
+                if not tracked:
+                    report.append(entry)
+                    continue
+                tok = account_token(db, a)
+                metas = [{"id": p.external_id, "title": p.title, "url": p.url, "thumbnail": p.thumbnail} for p in tracked]
                 for m in metas:
                     raw = (youtube.comments(tok, m["id"], SYNC_COMMENTS_PER_POST) if a.platform == "youtube"
                            else instagram.comments(tok, m["id"], SYNC_COMMENTS_PER_POST))
@@ -240,3 +236,9 @@ def sync(background: BackgroundTasks, user=Depends(get_current_user), db: Sessio
     res = sync_user(db, user)
     background.add_task(refresh_in_background, user.id)
     return res
+
+
+@router.post("/reset")
+def reset_workspace(platform: str | None = None, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    """Start fresh: delete analysed comments, posts and history (all platforms, or one). Accounts stay connected."""
+    return {"cleared": clear_data(db, user, platform)}

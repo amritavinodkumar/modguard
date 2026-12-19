@@ -16,7 +16,12 @@ export default function OAuthComplete() {
     if (ran.current) return
     ran.current = true
     api('/auth/oauth-exchange', { method: 'POST', body: { code: params.get('code') || '' } })
-      .then((s) => { acceptSession(s); nav('/dashboard', { replace: true }) })
+      .then(async (s) => {
+        const keep = sessionStorage.getItem('modguard_keep') === '1'
+        sessionStorage.removeItem('modguard_keep')
+        await acceptSession(s, { keep, fresh: !keep })
+        nav('/dashboard', { replace: true })
+      })
       .catch((e) => setErr(e.message))
   }, [params, acceptSession, nav])
   return (

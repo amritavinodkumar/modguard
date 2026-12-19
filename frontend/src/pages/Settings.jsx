@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CheckCircle2, CircleDashed, Save } from 'lucide-react'
+import { CheckCircle2, CircleDashed, RotateCcw, Save } from 'lucide-react'
 import { Card, ErrorNote, Modal, PageHeader, Spinner } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { api } from '../lib/api'
@@ -45,6 +45,10 @@ export default function SettingsPage() {
     setBusy('pw')
     try { await api('/auth/password', { method: 'PUT', body: pw }); toast(user.has_password ? 'Password updated' : 'Password added: you can now sign in with it'); setUser({ ...user, has_password: true }); setPw({ current_password: '', new_password: '' }) } catch (e) { setErr(e.message) } finally { setBusy('') }
   }
+  const [fresh, setFresh] = useState(false)
+  const resetAll = async () => {
+    try { const r = await api('/accounts/reset', { method: 'POST' }); toast(`Reset done: ${r.cleared.comments} comments and ${r.cleared.posts} posts cleared`); setFresh(false); setAi((a) => a && { ...a, awaiting_ai: 0, learned_examples: 0 }) } catch (e) { toast(e.message, 'error') }
+  }
   const deleteAccount = async () => { try { await api('/auth/account', { method: 'DELETE' }); logout(); nav('/login') } catch (e) { toast(e.message, 'error') } }
   const i = health?.integrations || {}
   const engine = health?.analysis_engine?.active
@@ -88,10 +92,16 @@ export default function SettingsPage() {
             <Row ok={i.youtube} showSetup={health?.setup_hints} label="YouTube" detail="Official YouTube Data API v3 with Google sign-in." setup="GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET" />
           </ul>
         </Card>
+        <Card title="Start fresh" subtitle="Clear all analysed posts, comments and moderation history. Your account, connected platforms and preferences stay.">
+          <div className="flex items-center justify-between gap-4"><p className="text-sm text-mist-300">Nothing is changed on Instagram or YouTube. Analyse posts again whenever you want.</p><button className="btn-secondary shrink-0" onClick={() => setFresh(true)}><RotateCcw size={14} /> Reset analysis</button></div>
+        </Card>
         <Card title="Danger zone" className="border-bad/20">
           <div className="flex items-center justify-between gap-4"><p className="text-sm text-mist-300">Permanently delete your account, connected-account tokens, synced comments and moderation history.</p><button className="btn-danger shrink-0" onClick={() => setDel(true)}>Delete account</button></div>
         </Card>
       </div>
+      <Modal open={fresh} onClose={() => setFresh(false)} title="Reset all analysis?" footer={<><button className="btn-ghost" onClick={() => setFresh(false)}>Cancel</button><button className="btn-danger" onClick={resetAll}>Reset to 0</button></>}>
+        <p className="text-sm text-mist-300">This deletes every analysed post, comment and history entry in MODGUARD. Your connected accounts stay connected.</p>
+      </Modal>
       <Modal open={del} onClose={() => setDel(false)} title="Delete your account?" footer={<><button className="btn-ghost" onClick={() => setDel(false)}>Cancel</button><button className="btn-danger" onClick={deleteAccount}>Delete permanently</button></>}>
         <p className="text-sm text-mist-300">This cannot be undone. Comments already moderated on Instagram/YouTube are not affected.</p>
       </Modal>

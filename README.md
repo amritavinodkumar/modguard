@@ -95,11 +95,16 @@ n8n/modguard_workflow.json importable n8n workflow
 ### Platform switch
 The **All · Instagram · YouTube** switch in the top bar limits every page (overview, moderation queue, post analysis, harassment intelligence, community health and history) to the chosen platform. The choice is remembered on that device; a platform that is not connected cannot be selected. API: add `scope=instagram` or `scope=youtube` to `GET /api/comments`, `/api/posts`, `/api/dashboard`, `/api/analytics/health`, `/api/intelligence` and `/api/moderation/history`.
 
+### Your data: disconnect, fresh start and reset
+* **Disconnect** an account and MODGUARD deletes that platform's comments, posts and moderation history from its own database; every number for that platform goes back to 0. The other platform is not touched. (Comments on Instagram or YouTube themselves are not changed.)
+* **Each sign-in starts fresh** unless you tick **Keep me signed in**. Without it, the session lives only in that browser tab and the previous analysis is cleared at sign-in. With it, you stay signed in on that device and your analysis is kept.
+* **Settings → Reset analysis** clears all analysed data at any time. API: `POST /api/accounts/reset` (optional `platform=instagram|youtube`).
+
 ### Live sync
 * **On the server:** while the backend is running, a background job syncs every connected account every `AUTO_SYNC_MINUTES` (default 10), even when nobody has MODGUARD open. Set it to `0` to turn it off. It skips accounts whose access has expired until they are reconnected.
 * **In the browser:** while MODGUARD is open, it also calls `POST /api/accounts/sync` every 5 minutes and when you click the sync button, so new comments appear on screen quickly.
 * The two never run at the same time for the same user; an overlapping request is skipped.
-* For each connected account a sync checks your 3 newest posts/videos plus the posts you already track (up to 6), stores new comments and analyses them. A network error on one platform does not stop the other.
+* Nothing is analysed until you choose a post or video in **Post Analysis** and press **Analyse**. After that, a sync checks only the posts you chose (up to 6 per platform), stores new comments and analyses them. A network error on one platform does not stop the other.
 * YouTube quota: one sync costs about 8-10 units. With both running all day that is roughly 3,500 of the free 10,000 units/day.
 
 ### Analysis that looks after itself

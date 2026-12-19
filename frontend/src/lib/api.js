@@ -2,8 +2,12 @@
 // platform OAuth tokens and API keys live exclusively on the backend.
 const TOKEN_KEY = 'modguard_session'
 
-export const getToken = () => localStorage.getItem(TOKEN_KEY)
-export const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY))
+// "Keep me signed in" stores the session on this device; otherwise it ends when the browser is closed.
+export const getToken = () => localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY)
+export const setToken = (t, keep = true) => {
+  localStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(TOKEN_KEY)
+  if (t) (keep ? localStorage : sessionStorage).setItem(TOKEN_KEY, t)
+}
 
 export class ApiError extends Error {
   constructor(message, status) { super(message); this.status = status }
