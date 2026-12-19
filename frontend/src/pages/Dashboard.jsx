@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { MessageSquareText, ShieldAlert, Ban, Eye, ArrowRight, Link2, Sparkles, Activity, PieChart as PieIcon, LayoutList } from 'lucide-react'
-import { Card, CategoryBadge, Empty, HealthRing, Loading, PageHeader, PlatformBadge, Stat, ErrorNote, LiveDot } from '../components/ui'
+import { Card, CategoryBadge, Empty, HealthRing, Loading, PageHeader, PlatformBadge, Stat, ErrorNote, LiveDot, RevealText } from '../components/ui'
 import { HBar, SentimentDonut } from '../components/charts'
 import { api } from '../lib/api'
 import { ACTION_LABEL, CATEGORY_LABEL, fmtDate, handle, PLATFORM_NAME, timeAgo } from '../lib/format'
@@ -26,9 +26,9 @@ export default function Dashboard() {
   return (
     <div className="stagger space-y-5">
       <PageHeader eyebrow={<span className="flex items-center gap-2"><LiveDot state={hasAccounts ? (syncing ? 'busy' : 'on') : 'off'} /> {hasAccounts ? `Live · updated ${timeAgo(lastSync)}` : 'No account connected'}</span>}
-        title={<>{greeting()}, <span className="text-gradient">{user.name.split(' ')[0]}</span></>}
+        title={<><RevealText text={`${greeting()},`} /> <span className="reveal-word text-gradient" style={{ animationDelay: '.18s' }}>{user.name.split(' ')[0]}</span></>}
         subtitle="What's happening in your comment sections right now: risks, sentiment and the decisions waiting for you."
-        actions={<Link to="/moderation" className="btn-primary">Open moderation queue <ArrowRight size={15} /></Link>} />
+        actions={<Link to="/moderation" className="btn-cta">Open moderation queue <span className="cta-chip"><ArrowRight size={15} /></span></Link>} />
 
       {empty ? (
         <Card>
@@ -48,7 +48,7 @@ export default function Dashboard() {
             <Stat label="Comments analysed" value={t.analyzed} hint={`${t.posts} post${t.posts === 1 ? '' : 's'}${t.comments - t.analyzed ? ` · ${t.comments - t.analyzed} awaiting analysis` : ''}`} icon={MessageSquareText} tone="cyan" />
             <Stat label="Harassment detected" value={t.harassment} hint="Harassment, hate speech & threats" icon={ShieldAlert} tone="pink" />
             <Stat label="Spam detected" value={t.spam} hint="Links, scams, self-promotion" icon={Ban} tone="amber" />
-            <Stat label="Needs your review" value={t.needs_review} hint="Flagged and awaiting a decision" icon={Eye} tone="lavender" attention={t.needs_review > 0} />
+            <Stat label="Needs your review" value={t.needs_review} hint="Flagged and awaiting a decision" icon={Eye} tone="lavender" featured attention={t.needs_review > 0} />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">

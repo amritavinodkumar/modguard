@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import Background from '../components/Background'
+import Eclipse from '../components/Eclipse'
 import { Link, useSearchParams } from 'react-router-dom'
 import Logo from '../components/Logo'
 import { ErrorNote, Spinner, ThemeToggle } from '../components/ui'
@@ -18,7 +18,7 @@ export default function ResetPassword() {
   }
   return (
     <div className="relative flex min-h-screen items-center justify-center px-5">
-      <Background />
+      <Eclipse />
       <div className="fixed right-4 top-4 z-30"><ThemeToggle /></div>
       <div className="card fade-in w-full max-w-sm p-8 shadow-glow">
         <Logo />

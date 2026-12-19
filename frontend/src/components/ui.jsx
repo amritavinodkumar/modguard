@@ -6,12 +6,24 @@ import { useCountUp } from '../hooks/useCountUp'
 
 export const Spinner = ({ size = 16, className = '' }) => <Loader2 size={size} className={`animate-spin ${className}`} />
 
+// Splits a heading into words that fade in one after another (the screen reader reads the plain text).
+export function RevealText({ text, delay = 0, step = 0.07, className = '', wordClassName = '' }) {
+  const words = String(text).split(' ')
+  return (
+    <span className={className} aria-label={text}>
+      {words.map((w, i) => (
+        <span key={i} aria-hidden="true" className={`reveal-word ${wordClassName}`} style={{ animationDelay: `${delay + i * step}s` }}>{w}{i < words.length - 1 ? ' ' : ''}</span>
+      ))}
+    </span>
+  )
+}
+
 export function PageHeader({ eyebrow, title, subtitle, actions }) {
   return (
     <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
-        <h1 className="h-page">{title}</h1>
+        <h1 className="h-page">{typeof title === 'string' ? <RevealText text={title} /> : title}</h1>
         {subtitle && <p className="mt-1.5 max-w-2xl text-sm text-mist-400">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -54,10 +66,10 @@ export function CountUp({ value }) {
   return <>{v.toLocaleString()}</>
 }
 
-export function Stat({ label, value, hint, icon: Icon, tone = 'lavender', attention = false }) {
+export function Stat({ label, value, hint, icon: Icon, tone = 'lavender', attention = false, featured = false }) {
   const [text, glow] = TONES[tone] || TONES.lavender
   return (
-    <div className={`card card-lift group overflow-hidden p-5 ${attention ? 'glow-ring' : ''}`}>
+    <div className={`${featured ? 'card-hero' : 'card'} card-lift group overflow-hidden p-5 ${attention ? 'glow-ring' : ''}`}>
       <span className={`pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-gradient-to-br ${glow} to-transparent opacity-40 blur-2xl transition-opacity duration-500 group-hover:opacity-80`} />
       <div className="relative flex items-center justify-between">
         <p className="text-xs font-medium text-mist-400">{label}</p>

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowRight, AtSign, Eye, EyeOff, Lock, Mail, User, ShieldCheck, Radar, BarChart3 } from 'lucide-react'
 import Logo from '../components/Logo'
-import Background from '../components/Background'
-import { ErrorNote, Spinner, ThemeToggle } from '../components/ui'
+import Eclipse from '../components/Eclipse'
+import { ErrorNote, RevealText, Spinner, ThemeToggle } from '../components/ui'
 import { InstagramGlyph, YouTubeGlyph } from '../components/PlatformIcons'
 import { LegalLinks } from './Legal'
 import { api } from '../lib/api'
@@ -23,6 +23,21 @@ function Field({ label, icon: Icon, error, right, ...props }) {
       </div>
       {error && <p className="mt-1 text-xs text-bad">{error}</p>}
     </div>
+  )
+}
+
+const FEATURES = [
+  [ShieldCheck, 'Explainable moderation', 'Every flag comes with a reason, severity and confidence.', 'text-accent-cyan'],
+  [Radar, 'Harassment intelligence', 'Spot repeated targeting and similar abuse across posts.', 'text-accent-lavender'],
+  [BarChart3, 'Community health', 'Sentiment, trends and moderation history in one place.', 'text-accent-pink'],
+]
+
+function Feature({ I, t, d, c }) {
+  return (
+    <li className="card card-lift flex gap-3.5 p-4">
+      <span className={`mt-0.5 h-fit rounded-xl bg-white/[0.05] p-2 ring-1 ring-inset ring-white/10 ${c}`}><I size={16} /></span>
+      <span><span className="block text-sm font-medium text-mist-100">{t}</span><span className="text-sm text-mist-400">{d}</span></span>
+    </li>
   )
 }
 
@@ -85,36 +100,26 @@ export default function Login({ initialTab = 'login' }) {
   }
 
   return (
-    <div className="relative flex min-h-screen pt-14 lg:pt-0">
-      <Background />
-      <div className="fixed right-4 top-4 z-30"><ThemeToggle /></div>
-      {/* Brand panel */}
-      <div className="relative hidden w-[48%] flex-col justify-between overflow-hidden border-r border-white/[0.06] bg-black/30 p-12 backdrop-blur-xl lg:flex">
-        <div className="relative"><Logo size={36} /></div>
-        <div className="relative max-w-lg">
-          <p className="eyebrow mb-4 flex items-center gap-2"><span className="live-dot" /> Real-time comment protection</p>
-          <h1 className="text-4xl font-semibold leading-[1.15] tracking-tight text-mist-100">Protect your community <span className="text-gradient">without silencing honest feedback.</span></h1>
-          <p className="mt-5 text-[15px] leading-relaxed text-mist-300">MODGUARD separates harassment, threats and spam from genuine criticism on your Instagram and YouTube, and explains every recommendation so you stay in control.</p>
-          <ul className="stagger mt-9 space-y-3">
-            {[
-              [ShieldCheck, 'Explainable moderation', 'Every flag comes with a reason, severity and confidence.', 'text-accent-cyan'],
-              [Radar, 'Harassment intelligence', 'Spot repeated targeting and similar abuse across posts.', 'text-accent-lavender'],
-              [BarChart3, 'Community health', 'Sentiment, trends and moderation history in one place.', 'text-accent-pink'],
-            ].map(([I, t, d, c]) => (
-              <li key={t} className="card card-lift flex gap-3.5 p-4">
-                <span className={`mt-0.5 h-fit rounded-xl bg-white/[0.05] p-2 ring-1 ring-inset ring-white/10 ${c}`}><I size={16} /></span>
-                <span><span className="block text-sm font-medium text-mist-100">{t}</span><span className="text-sm text-mist-400">{d}</span></span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="relative space-y-2"><p className="text-xs text-mist-500">Uses official Meta and Google APIs only. MODGUARD never asks for your Instagram password.</p><LegalLinks /></div>
-      </div>
+    <div className="relative min-h-screen overflow-x-hidden">
+      <Eclipse strong />
+      <header className="relative z-20 mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
+        <Logo size={34} />
+        <ThemeToggle />
+      </header>
+      <main className="relative z-10 mx-auto flex max-w-6xl flex-col items-center px-5 pb-10 sm:px-8">
+        <p className="eyebrow fade-in mb-5 flex items-center gap-2"><span className="live-dot" /> Real-time comment protection</p>
+        <h1 className="max-w-3xl text-center text-4xl font-light leading-[1.08] tracking-tight text-mist-100 sm:text-5xl lg:text-[58px]">
+          <RevealText text="Protect your community" delay={0.35} /><br />
+          <RevealText className="font-normal" wordClassName="text-gradient" text="without silencing honest feedback." delay={0.6} />
+        </h1>
+        <p className="fade-in mt-5 max-w-xl text-center text-[15px] leading-relaxed text-mist-300 [animation-delay:.9s]">MODGUARD separates harassment, threats and spam from genuine criticism on your Instagram and YouTube, and explains every recommendation so you stay in control.</p>
 
-      {/* Form */}
-      <div className="flex flex-1 items-center justify-center px-5 py-10">
-        <div className="card fade-in w-full max-w-[430px] p-8 shadow-glow">
-          <div className="mb-8 lg:hidden"><Logo size={32} /></div>
+        <div className="mt-10 grid w-full items-center gap-6 lg:grid-cols-[1fr_430px_1fr]">
+          <ul className="stagger order-2 hidden space-y-3 lg:order-1 lg:block">
+            {FEATURES.slice(0, 2).map(([I, t, d, c]) => <Feature key={t} I={I} t={t} d={d} c={c} />)}
+          </ul>
+          <div className="order-1 mx-auto w-full max-w-[430px] lg:order-2">
+        <div className="card-hero rise-late w-full p-8">
           <h2 className="text-2xl font-semibold tracking-tight text-mist-100">{tab === 'login' ? 'Welcome back' : tab === 'register' ? 'Create your account' : 'Reset your password'}</h2>
           <p className="mt-1.5 text-sm text-mist-400">
             {tab === 'login' ? 'Sign in to your creator workspace.' : tab === 'register' ? 'Start protecting your community in minutes.' : 'Enter your account email or username and we will send a reset link.'}
@@ -164,9 +169,9 @@ export default function Login({ initialTab = 'login' }) {
               </div>
             )}
 
-            <button type="submit" className="btn-primary w-full py-2.5" disabled={!!busy}>
-              {busy === 'form' ? <Spinner /> : null}
-              {tab === 'login' ? 'Sign in' : tab === 'register' ? 'Create account' : 'Send reset link'} {busy !== 'form' && <ArrowRight size={16} />}
+            <button type="submit" className="btn-cta w-full justify-between py-1.5" disabled={!!busy}>
+              <span className="flex items-center gap-2">{busy === 'form' ? <Spinner /> : null}{tab === 'login' ? 'Sign in' : tab === 'register' ? 'Create account' : 'Send reset link'}</span>
+              <span className="cta-chip"><ArrowRight size={16} /></span>
             </button>
           </form>
 
@@ -175,10 +180,18 @@ export default function Login({ initialTab = 'login' }) {
               : <>Already have an account? <button onClick={() => switchTab('login')} className="link">Sign in</button></>}
           </p>
           {tab === 'register' && <p className="mt-3 text-center text-xs text-mist-500">By creating an account you agree to the <Link to="/terms" className="link">Terms of service</Link> and <Link to="/privacy" className="link">Privacy policy</Link>.</p>}
-          <LegalLinks className="mt-6 justify-center lg:hidden" />
-
         </div>
-      </div>
+          </div>
+          <ul className="stagger order-3 hidden space-y-3 lg:block">
+            <Feature I={FEATURES[2][0]} t={FEATURES[2][1]} d={FEATURES[2][2]} c={FEATURES[2][3]} />
+            <Feature I={Lock} t="Your passwords stay yours" d="Uses official Meta and Google sign-in. MODGUARD never asks for your Instagram password." c="text-good" />
+          </ul>
+        </div>
+        <footer className="mt-10 flex flex-col items-center gap-2 text-center">
+          <p className="text-xs text-mist-500">Uses official Meta and Google APIs only. MODGUARD never asks for your Instagram password.</p>
+          <LegalLinks className="justify-center" />
+        </footer>
+      </main>
     </div>
   )
 }

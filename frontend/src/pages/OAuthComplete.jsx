@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import Background from '../components/Background'
+import Eclipse from '../components/Eclipse'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ErrorNote, ThemeToggle } from '../components/ui'
 import { api } from '../lib/api'
@@ -21,7 +21,7 @@ export default function OAuthComplete() {
   }, [params, acceptSession, nav])
   return (
     <div className="relative flex min-h-screen items-center justify-center px-5">
-      <Background />
+      <Eclipse />
       <div className="fixed right-4 top-4 z-30"><ThemeToggle /></div>
       {err ? <div className="w-full max-w-sm space-y-4"><ErrorNote>{err}</ErrorNote><Link to="/login" className="btn-secondary w-full">Back to sign in</Link></div> : <div className="card flex items-center gap-3 px-6 py-4 text-sm text-mist-300"><span className="live-dot busy" /> Completing sign-in…</div>}
     </div>

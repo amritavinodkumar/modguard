@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import Logo from '../components/Logo'
-import Background from '../components/Background'
+import Eclipse from '../components/Eclipse'
 import { ThemeToggle } from '../components/ui'
 import { api } from '../lib/api'
 
@@ -24,7 +24,7 @@ const Contact = ({ email }) => email
 function Page({ title, children }) {
   return (
     <div className="relative min-h-screen px-4 pb-16 pt-6 sm:px-6">
-      <Background />
+      <Eclipse />
       <div className="fixed right-4 top-4 z-30"><ThemeToggle /></div>
       <div className="mx-auto max-w-3xl">
         <div className="flex items-center justify-between gap-4 py-4 pr-20"><Link to="/login"><Logo /></Link></div>

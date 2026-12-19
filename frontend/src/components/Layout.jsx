@@ -5,7 +5,7 @@ import {
   LogOut, Menu, X, RefreshCw, Plus, LayoutGrid,
 } from 'lucide-react'
 import Logo from './Logo'
-import Background from './Background'
+import Eclipse from './Eclipse'
 import { LiveDot, ThemeToggle } from './ui'
 import { useAuth } from '../context/AuthContext'
 import { usePlatform } from '../context/PlatformContext'
@@ -151,7 +151,7 @@ function Shell() {
 
   return (
     <div className="relative min-h-screen" onPointerMove={spotlight}>
-      <Background />
+      <Eclipse />
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-white/[0.06] bg-black/50 backdrop-blur-2xl lg:block">{sidebar}</aside>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">

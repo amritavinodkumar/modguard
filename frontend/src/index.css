@@ -6,11 +6,14 @@
   --cyan: 103 232 249; --lavender: 196 181 253; --pink: 249 168 212;
   --tint-cyan: 165 243 252; --tint-lav: 221 214 254; --tint-pink: 251 207 232; --tint-rose: 254 205 211;
   --good: 94 234 212; --warn: 252 211 77; --bad: 253 164 175; --orange: 253 186 116; --rose: 251 113 133; --danger: 244 63 94;
-  --card-a: rgba(24,24,31,0.72); --card-b: rgba(14,14,19,0.72);
+  --card-a: rgba(22,21,32,0.84); --card-b: rgba(12,11,19,0.86);
   --shadow-card: inset 0 1px 0 0 rgba(255,255,255,0.06), 0 1px 2px rgba(0,0,0,0.6), 0 18px 40px -20px rgba(0,0,0,0.9);
   --shadow-soft: inset 0 1px 0 0 rgba(255,255,255,0.06), 0 1px 2px rgba(0,0,0,0.5);
   --gradient-text: linear-gradient(100deg, #67e8f9, #c4b5fd 45%, #f9a8d4);
   --btn-text-shadow: 0 1px 2px rgba(0,0,0,0.35);
+  --space: #06050f; --space-glow: #12102e; --planet: #050409;
+  --rim-top: 236 72 153; --rim-top-hi: 251 207 232; --rim-bottom: 99 102 241; --rim-bottom-hi: 199 210 254; --flare: 233 213 255;
+  --hero-a: rgba(67,56,202,0.55); --hero-b: rgba(30,20,70,0.88); --hero-c: rgba(12,9,28,0.94); --hero-border: rgba(196,181,253,0.38);
   color-scheme: dark;
 }
 html.light {
@@ -25,6 +28,9 @@ html.light {
   --shadow-soft: 0 1px 2px rgba(16,16,40,0.08);
   --gradient-text: linear-gradient(100deg, #0891b2, #7c3aed 45%, #db2777);
   --btn-text-shadow: none;
+  --space: #f3f2fa; --space-glow: #ebe7fb; --planet: #f8f7fd;
+  --rim-top: 219 39 119; --rim-top-hi: 249 168 212; --rim-bottom: 79 70 229; --rim-bottom-hi: 165 180 252; --flare: 196 181 253;
+  --hero-a: rgba(199,210,254,0.85); --hero-b: rgba(245,243,255,0.95); --hero-c: rgba(255,255,255,0.97); --hero-border: rgba(124,58,237,0.35);
   color-scheme: light;
 }
 /* smooth cross-fade when the theme is switched */
@@ -74,7 +80,26 @@ html.theme-switching, html.theme-switching * { transition: background-color .35s
   .label { @apply mb-1.5 block text-xs font-medium text-mist-300; }
 
   /* ---------- type ---------- */
-  .h-page { @apply text-2xl font-semibold tracking-tight text-mist-100; }
+  .h-page { @apply text-[26px] font-semibold tracking-tight text-mist-100; }
+
+  /* featured glass card (the bright box between the planets) */
+  .card-hero {
+    @apply relative min-w-0 rounded-2xl backdrop-blur-xl;
+    background: linear-gradient(155deg, var(--hero-a), var(--hero-b) 48%, var(--hero-c));
+    border: 1px solid var(--hero-border);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 0 0 1px rgba(0,0,0,0.2), 0 24px 70px -24px rgb(var(--rim-bottom) / 0.65), 0 10px 40px -18px rgb(var(--rim-top) / 0.45);
+  }
+  /* dark pill with a glowing arrow chip */
+  .btn-cta {
+    @apply btn border border-white/15 bg-ink-950/80 py-1.5 pl-5 pr-1.5 font-medium text-mist-100 backdrop-blur hover:-translate-y-0.5 hover:border-accent-lavender/50;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 10px 30px -12px rgb(var(--rim-top) / 0.55);
+  }
+  .cta-chip {
+    @apply grid h-8 w-8 place-items-center rounded-full text-white transition-transform duration-300;
+    background: linear-gradient(135deg, rgb(var(--rim-top-hi)), rgb(var(--rim-top)) 45%, rgb(var(--rim-bottom)));
+    box-shadow: 0 0 16px rgb(var(--rim-top) / 0.6);
+  }
+  .btn-cta:hover .cta-chip { transform: translateX(3px) rotate(-8deg); }
   .text-gradient { @apply bg-clip-text text-transparent; background-image: var(--gradient-text); background-size: 200% auto; animation: drift 7s ease-in-out infinite alternate; }
   .muted { @apply text-mist-400; }
   .link { @apply font-medium text-accent-lavender transition-colors hover:text-accent-pink; }
@@ -134,6 +159,43 @@ a:hover > .lucide-arrow-right, button:hover > .lucide-arrow-right, a:hover > .lu
 .rows > * { animation: rise .45s cubic-bezier(.2,.7,.2,1) both; }
 .rows > *:nth-child(2) { animation-delay: .04s } .rows > *:nth-child(3) { animation-delay: .08s } .rows > *:nth-child(4) { animation-delay: .12s }
 .rows > *:nth-child(5) { animation-delay: .16s } .rows > *:nth-child(6) { animation-delay: .2s } .rows > *:nth-child(n+7) { animation-delay: .24s }
+
+/* ---------- eclipse backdrop ---------- */
+.eclipse { position: fixed; inset: 0; z-index: -10; overflow: hidden; pointer-events: none;
+  background: radial-gradient(ellipse 80% 60% at 50% 62%, var(--space-glow), var(--space) 70%); }
+.eclipse-strong { --top-edge: 52vh; --bottom-edge: 88vh; --glow: 1; }
+.eclipse-soft { --top-edge: 30px; --bottom-edge: 104vh; --glow: .5; }
+/* inside the app: no sharp rim lines near content, only a soft haze from behind the top bar and the bottom edge */
+.eclipse-soft .planet-top { box-shadow: 0 50px 170px -30px rgb(var(--rim-top) / .32), 0 20px 90px -20px rgb(168 85 247 / .28); }
+.eclipse-soft .planet-bottom { box-shadow: 0 -40px 170px -30px rgb(var(--rim-bottom) / .35); }
+.planet { position: absolute; left: 50%; width: max(1500px, 165vw); aspect-ratio: 1; border-radius: 50%; background: var(--planet); }
+.planet-top { bottom: calc(100vh - var(--top-edge)); transform: translateX(-50%);
+  box-shadow: inset 0 -2px 0 rgb(var(--rim-top-hi) / calc(.75 * var(--glow))), inset 0 -42px 70px -26px rgb(var(--rim-top) / calc(.95 * var(--glow))),
+              inset 0 -90px 130px -70px rgb(168 85 247 / calc(.55 * var(--glow))), 0 30px 120px -10px rgb(var(--rim-top) / calc(.4 * var(--glow)));
+  animation: planet-down 1.6s cubic-bezier(.2,.7,.2,1) both; }
+.planet-bottom { top: var(--bottom-edge); transform: translateX(-50%);
+  box-shadow: inset 0 2px 0 rgb(var(--rim-bottom-hi) / calc(.8 * var(--glow))), inset 0 42px 70px -26px rgb(var(--rim-bottom) / calc(.95 * var(--glow))),
+              inset 0 120px 160px -80px rgb(59 130 246 / calc(.45 * var(--glow))), 0 -30px 120px -10px rgb(var(--rim-bottom) / calc(.45 * var(--glow)));
+  animation: planet-up 1.6s cubic-bezier(.2,.7,.2,1) .1s both; }
+.eclipse-flare { position: absolute; left: 50%; top: calc((var(--top-edge) + var(--bottom-edge)) / 2); width: 70vw; height: 30vh;
+  transform: translate(-50%, -50%); border-radius: 50%; filter: blur(30px); opacity: var(--glow);
+  background: radial-gradient(ellipse at center, rgb(var(--flare) / .45), rgb(168 85 247 / .18) 40%, transparent 70%);
+  animation: flare-in 1.8s ease-out .5s both, breathe 7s ease-in-out 2.3s infinite; }
+.eclipse-soft .eclipse-flare { display: none; }
+.eclipse-grain { position: absolute; inset: 0; opacity: .5;
+  background-image: linear-gradient(rgb(var(--white) / 0.025) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--white) / 0.025) 1px, transparent 1px);
+  background-size: 56px 56px; mask-image: radial-gradient(ellipse at 50% 40%, black 10%, transparent 70%); }
+@keyframes planet-down { from { opacity: 0; transform: translate(-50%, -14%) } to { opacity: 1; transform: translate(-50%, 0) } }
+@keyframes planet-up { from { opacity: 0; transform: translate(-50%, 14%) } to { opacity: 1; transform: translate(-50%, 0) } }
+@keyframes flare-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.6) } to { opacity: var(--glow); transform: translate(-50%, -50%) scale(1) } }
+@keyframes breathe { 0%,100% { opacity: var(--glow); transform: translate(-50%, -50%) scale(1) } 50% { opacity: calc(var(--glow) * .7); transform: translate(-50%, -50%) scale(1.08) } }
+
+/* words appear one by one, out of a soft blur */
+.reveal-word { display: inline-block; white-space: pre; animation: word-in .7s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes word-in { from { opacity: 0; filter: blur(10px); transform: translateY(10px) } to { opacity: 1; filter: none; transform: none } }
+/* the featured card rises into place after the headline */
+.rise-late { animation: card-rise .9s cubic-bezier(.2,.7,.2,1) .55s both; }
+@keyframes card-rise { from { opacity: 0; transform: translateY(40px) scale(.96); filter: blur(6px) } to { opacity: 1; transform: none; filter: none } }
 
 @media (prefers-reduced-motion: reduce) {
   .card-lift:hover { transform: none; }
